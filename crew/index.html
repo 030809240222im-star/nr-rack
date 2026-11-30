@@ -618,7 +618,7 @@ function nrSimulate(vendors,days,cfg,startStr,confirmed){
       (cf.rows||[]).forEach(function(r,i){
         var u=nrNum(r.units);if(u<=0)return;sum+=u;wu[wk][r.vid]=(wu[wk][r.vid]||0)+u;
         res.asg.push({vid:r.vid,floor:r.floor,units:u,ev:r.ev||null,to:r.to||null,ret:r.ret||null,rets:r.rets||null,rank:res.asg.length+1,sc:null});
-        var key=r.vid+"|"+r.floor;if(!first[key])first[key]=d;
+        var key=r.vid+"|"+r.floor;if(!first[key]&&d>=startStr)first[key]=d;/* 過ぎた回収日は「回収予定」にしない */
         if(d>=startStr&&!r.back){var it=idx[key];if(it){it.rem=Math.max(0,it.rem-u);it.held=Math.max(0,it.held-u);if(it.pl===undefined)it.pl=it.p?(it.pq||1e9):0;it.pl=Math.max(0,it.pl-u);it.out=(it.out||0)+u}}
       });
       res.left=Math.max(0,cap-sum);byDate[d]=res;return;

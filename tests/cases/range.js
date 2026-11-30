@@ -15,10 +15,10 @@ const open=async(uid,email)=>{const cx=await b.newContext({viewport:{width:1200,
   const p=await cx.newPage();p.on('pageerror',e=>console.log('ERR',e.message));await p.goto('file://'+WORK+'/main-test.html');await p.click('#lg-google');await p.waitForTimeout(1200);return p};
 const n=p=>p.evaluate(()=>({c:(window.__LASTN||{}).confirmed,d:(window.__LASTN||{}).days,f:(window.__FROM||{}).confirmed}));
 const a=await open('g1','kowa0371@gmail.com');
-let x=await n(a);console.log('管理者が開いたとき:',JSON.stringify(x));ok(x.c===2&&x.d===3&&x.f===ds(-35),'ふだんは35日前から先だけ読む(確定2件・回収日3件)');
+let x=await n(a);console.log('管理者が開いたとき:',JSON.stringify(x));ok(x.c===2&&x.d===3&&x.f<=ds(-35)&&x.f>=ds(-42),/* 月末はカレンダーの1段目(前の月の最後の週)の分だけ早くから読む */'ふだんは35日前から先だけ読む(確定2件・回収日3件)');
 await a.click('button[data-tab=cal]');for(let i=0;i<2;i++){await a.click('[data-act=prev]');await a.waitForTimeout(400)}
 x=await n(a);console.log('2か月前のカレンダー:',JSON.stringify(x));ok(x.c>=3&&x.f<ds(-35),'前の月のカレンダーを開くと、その月から読む');
 await a.click('button[data-tab=rec]').catch(()=>{});await a.waitForTimeout(600);
 x=await n(a);console.log('記録:',JSON.stringify(x));ok(x.c===5&&x.d===6&&x.f==='','記録を開くと全部読む(確定5件・回収日6件)');
-const v=await open('a','a@x.jp');x=await n(v);console.log('業者が開いたとき:',JSON.stringify(x));ok(x.c===2&&x.f===ds(-35),'業者も35日前から先だけ読む');
+const v=await open('a','a@x.jp');x=await n(v);console.log('業者が開いたとき:',JSON.stringify(x));ok(x.c===2&&x.f<=ds(-35)&&x.f>=ds(-42),'業者も35日前から先だけ読む');
 console.log(bad?'NG '+bad+'件':'全部OK');await b.close()})();
