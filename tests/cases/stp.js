@@ -7,7 +7,7 @@ const FS={config:{main:{evn:2}},approved:{v1:{company:'A',vid:'v1'}},vendors:{v1
 await cx.route(/gstatic\.com\/firebasejs/,r=>r.fulfill({contentType:'text/javascript',body:fs.readFileSync('fake-fb.js','utf8')}));
 await cx.route(/jsdelivr/,r=>r.fulfill({contentType:'text/javascript',body:fs.readFileSync('qrcode.min.js','utf8')}));
 await cx.addInitScript(w=>{window.__FAKE_UID='g1';window.__FAKE_EMAIL='kowa0371@gmail.com';window.__FS=w},FS);
-const p=await cx.newPage();p.on('pageerror',e=>console.log('ERR',e.message));await p.goto('file://'+WORK+'/main-test.html');await p.click('#lg-google');await p.waitForTimeout(800);
+const p=await cx.newPage();await p.clock.setFixedTime(new Date(2026,10,16,12,0))/* 決まった日付で試す(月が変わってもカレンダーに出るように) */;p.on('pageerror',e=>console.log('ERR',e.message));await p.goto('file://'+WORK+'/main-test.html');await p.click('#lg-google');await p.waitForTimeout(800);
 await p.click('[data-act=sel][data-date="2026-11-19"]');await p.waitForTimeout(300);
 const plus=p.locator('#cap').locator('xpath=following-sibling::button[1]');
 for(let i=0;i<5;i++){await plus.tap();await p.waitForTimeout(80)}

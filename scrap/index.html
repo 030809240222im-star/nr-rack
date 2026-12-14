@@ -1475,7 +1475,7 @@ function dayRowsTable(d){
   rows.forEach(function(r,i){
     if(nrNum(r.units)<=0)return;
     var mine=r.vid===ENV.vid&&!ENV.admin;
-    h+='<tr'+(mine?' class="mine"':'')+'><td class="l vn"><i class="chip" style="background:'+(ENV.admin?vcolor(r.vid):(mine?'var(--accent)':'var(--line)'))+'"></i>'+esc(rowName(r))+'</td><td>'+r.floor+'階 <b>'+nrNum(r.units)+'台</b></td><td class="l" style="white-space:normal;min-width:96px">'+evCell(r)+'<div class="hint" style="margin:2px 0 0">戻し: '+retText(r.ret)+'</div></td><td class="l">'+placedCell(d,r)+'</td><td class="l">'+chkCell(d,r,i)+'</td><td class="l">'+backCell(d,r,i)+'</td></tr>';
+    h+='<tr'+(mine?' class="mine"':'')+'><td class="l vn"><i class="chip" style="background:'+(ENV.admin?vcolor(r.vid):(mine?'var(--accent)':'var(--line)'))+'"></i>'+esc(rowName(r))+'</td><td>'+r.floor+'階 <b>'+nrNum(r.units)+'台</b></td><td class="l" style="white-space:normal;min-width:96px">'+evCell(r)+'<div class="hint" style="margin:2px 0 0">戻し: '+esc(retLabel(r))+'</div></td><td class="l">'+placedCell(d,r)+'</td><td class="l">'+chkCell(d,r,i)+'</td><td class="l">'+backCell(d,r,i)+'</td></tr>';
   });
   return h+'</tbody></table></div>';
 }
