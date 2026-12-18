@@ -66,6 +66,9 @@ button:disabled{opacity:.45;cursor:default}
 .fm-s{display:flex;align-items:center;justify-content:center;min-width:max-content;padding:0 5px;white-space:nowrap;box-sizing:border-box;height:100%;overflow:hidden;font-style:normal;font-size:11px;color:#fff;text-shadow:0 0 2px rgba(0,0,0,.6)}.fm-s b{font-weight:700}
 .fm-s.cf{background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.4) 0 3px,transparent 3px 8px);background-repeat:no-repeat;outline:2px solid var(--fg);outline-offset:-2px}.fm-s.cf b{background:rgba(0,0,0,.45);color:#fff;border-radius:3px;padding:0 4px;text-shadow:none}
 .fm-t em.cf{color:var(--fg);font-weight:700;font-size:10.5px;line-height:1.25;white-space:nowrap}.mk-cf{display:inline-block;width:22px;height:12px;vertical-align:-1px;margin-right:4px;border:2px solid var(--fg);border-radius:2px;background:#888 repeating-linear-gradient(135deg,rgba(255,255,255,.55) 0 3px,transparent 3px 7px)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:4px 0 6px}.kpi{border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--surface2)}.kpi .k{font-size:12px;color:var(--muted)}.kpi .v{font-size:24px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.3}.kpi .v small{font-size:13px;margin-left:2px}.kpi .s{font-size:11.5px;color:var(--muted)}
+table.rep{border-collapse:collapse;width:100%;min-width:560px}table.rep td,table.rep th{font-variant-numeric:tabular-nums;padding:6px 8px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--line)}table.rep th{font-size:12px;color:var(--muted);font-weight:600}table.rep .l{text-align:left}table.rep td:first-child,table.rep th:first-child{position:sticky;left:0;background:var(--surface);z-index:1;text-align:left}.tablewrap.repw{overflow-x:auto;-webkit-overflow-scrolling:touch}table.rep tr.cur td{background:color-mix(in srgb,var(--accent) 12%,var(--surface))}table.rep tr.tot td{border-top:2px solid var(--line);background:var(--surface2)}table.rep .cur{background:color-mix(in srgb,var(--accent) 12%,transparent)}
+.pbar{height:4px;border-radius:2px;background:var(--line);margin-top:2px;min-width:44px;overflow:hidden}.pbar i{display:block;height:100%}
 .fm-t{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}.fm-t em{font-style:normal;display:block;font-size:10.5px}
 @media (max-width:560px){.fm-h,.fm-r{grid-template-columns:3em 1fr 3em;gap:6px;padding:2px 8px}.fm-h span:nth-child(2),.fm-e{display:none}}
 .wdboard{margin:0 0 12px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface2)}.wdboard h3{margin:0 0 6px;font-size:14px}
@@ -2521,34 +2524,82 @@ function orderBox(C){
   return h+'</ul></div>';
 }
 /* ---- 集計と棚卸し(管理者) ---- */
-function monthData(m){
+/* 盛替え業者の会社名(記録の「した人」から)。管理者や代理は「管理者」 */
+function crewOfBy(by){by=String(by||"");if(!by)return "";if(/代理|@/.test(by)||by==="管理者")return "管理者";
+  var hit="";Object.keys(D.crews).forEach(function(u){var co=(D.crews[u]||{}).company;if(co&&by.indexOf(co)===0&&co.length>hit.length)hit=co});return hit||by}
+function pct(a,b){return b>0?Math.round(a/b*100):null}
+function pctCell(p){if(p===null)return '<td class="hint">—</td>';var c=p>=100?'var(--ok)':p>=80?'var(--fg)':'var(--bad)';
+  return '<td><b style="color:'+c+'">'+p+'%</b><div class="pbar"><i style="width:'+Math.min(100,p)+'%;background:'+c+'"></i></div></td>'}
+function monthData(m,today){
   needFrom(m+"-01");/* その月の確定を読む(古い月は、ここで初めて読む) */
-  var by={},det=[];
-  function V(vid){return by[vid]=by[vid]||{out:0,times:0,back:0,none:0,short:0,add:0,rtn:0,stock:0,ord:0}}
+  var by={},det=[],crews={};today=today||nrToday(nrCfg(D.config));
+  function V(vid){return by[vid]=by[vid]||{out:0,times:0,back:0,none:0,short:0,add:0,rtn:0,stock:0,ord:0,plan:0,down:0,up:0,rtnB:0,unk:0,cw:{}}}
+  function CW(co){return crews[co]=crews[co]||{down:0,up:0,rtnB:0,vids:{}}}
   Object.keys(D.confirmed).sort().forEach(function(d){if(d.slice(0,7)!==m)return;var day=D.days[d]||{};
-    (D.confirmed[d].rows||[]).forEach(function(r){if(nrNum(r.units)<=0)return;var v=V(r.vid),c=r.chk,b=r.back,pe=placedEv(d,r);
-      v.out+=nrNum(r.units);v.times++;if(b){if(b.rtn)v.rtn+=nrNum(b.u);else v.back+=nrNum(b.u)}if(c&&c.k==="none")v.none++;if(c&&c.k==="short")v.short++;
-      det.push([nrBase(d)+(sesLabel(d)?" "+sesLabel(d):""),fmtTime(day),vname(r.vid),r.floor,nrNum(r.units),r.ev?"EV"+r.ev:"",r.to||"",Array.isArray(r.rets)?retLabel(r):(nrNum(r.ret)||r.floor),isPlaced(d,r)?"済"+(pe?"(EV"+pe+")":""):"",c?(c.k==="ok"?"揃っている":c.k==="none"?"無い":"不足 "+nrNum(c.got)):"",c&&c.by||"",b?nrNum(b.u):"",b?(b.rtn?"返却(戻さず)":"EV"+b.ev):"",b&&b.by||""])})});
+    (D.confirmed[d].rows||[]).forEach(function(r){if(nrNum(r.units)<=0)return;var v=V(r.vid),c=r.chk,b=r.back,pe=placedEv(d,r),u=nrNum(r.units);
+      v.out+=u;v.times++;if(b){if(b.rtn)v.rtn+=nrNum(b.u);else v.back+=nrNum(b.u)}if(c&&c.k==="none")v.none++;if(c&&c.k==="short")v.short++;
+      /* 盛替え業者の作業: 下ろした=搬出確認の台数(揃っている=全部・不足=あった台数・無い=0。確認なしで戻した分は戻した台数)、上げた=戻した台数 */
+      if(nrBase(d)<=today){v.plan+=u;var dn=c?(c.k==="ok"?u:c.k==="short"?nrNum(c.got):0):(b?nrNum(b.u):0);v.down+=dn;if(!c&&!b)v.unk+=u;
+        var cd=c?crewOfBy(c.by):b?crewOfBy(b.by):"";if(cd&&dn){CW(cd).down+=dn;CW(cd).vids[r.vid]=1;v.cw[cd]=1}
+        if(b){var cb=crewOfBy(b.by)||cd;if(b.rtn){v.rtnB+=nrNum(b.u);if(cb)CW(cb).rtnB+=nrNum(b.u)}else{v.up+=nrNum(b.u);if(cb){CW(cb).up+=nrNum(b.u);CW(cb).vids[r.vid]=1;v.cw[cb]=1}}}}
+      det.push([nrBase(d)+(sesLabel(d)?" "+sesLabel(d):""),fmtTime(day),vname(r.vid),r.floor,u,r.ev?"EV"+r.ev:"",r.to||"",Array.isArray(r.rets)?retLabel(r):(nrNum(r.ret)||r.floor),isPlaced(d,r)?"済"+(pe?"(EV"+pe+")":""):"",c?(c.k==="ok"?"揃っている":c.k==="none"?"無い":"不足 "+nrNum(c.got)):"",c&&c.by||"",b?nrNum(b.u):"",b?(b.rtn?"返却(戻さず)":"EV"+b.ev):"",b&&b.by||""])})});
   Object.keys(D.plans).forEach(function(vid){((D.plans[vid]||{}).logs||[]).forEach(function(l){if((l.d||"").slice(0,7)!==m)return;var v=V(vid);if(l.k==="stock")v.stock+=Number(l.u)||0;else if(l.k==="rtn")v.rtn+=nrNum(l.u);else v.add+=nrNum(l.u)})});
   Object.keys(D.orders).forEach(function(vid){var it=(D.orders[vid]||{}).items||{};Object.keys(it).forEach(function(k){if((it[k].at||"").slice(0,7)===m&&it[k].st!=="cancel")V(vid).ord++})});
-  return {by:by,det:det};
+  return {by:by,det:det,crews:crews};
 }
+/* 上げた率は、下ろした台数から「戻さずに返却」した分を除いた台数に対して */
+function upBase(x){return Math.max(0,x.down-x.rtnB)}
+function monthsBack(m,n){var y=+m.slice(0,4),mo=+m.slice(5,7),out=[];for(var i=n-1;i>=0;i--){var t=new Date(y,mo-1-i,1);out.push(t.getFullYear()+"-"+p2(t.getMonth()+1))}return out}
 function renderReport(C){
-  var m=ui.rm||C.t.slice(0,7),md=monthData(m),ids=Object.keys(md.by).sort(function(a,b){return vname(a)<vname(b)?-1:1});
+  var m=ui.rm||C.t.slice(0,7),md=monthData(m,C.t),ids=Object.keys(md.by).sort(function(a,b){return vname(a)<vname(b)?-1:1});
+  var ml=(+m.slice(5,7))+'月';
   var h='<section class="panel"><h2 style="margin-bottom:6px">月ごとの集計</h2><p class="hint" style="margin:0 0 10px">確定した回収・戻し・追加・棚卸しを業者ごとにまとめます。CSVはExcelで開けます。</p>'
    +'<div class="set"><label>月<input type="month" id="rp-m" data-f="rm" value="'+m+'"></label></div>';
+  var T={out:0,times:0,back:0,none:0,short:0,add:0,rtn:0,stock:0,ord:0,plan:0,down:0,up:0,rtnB:0,unk:0};
+  ids.forEach(function(v){var x=md.by[v];Object.keys(T).forEach(function(k){T[k]+=x[k]})});
   if(!ids.length)h+='<p class="empty">この月の記録はありません。</p>';
-  else{var T={out:0,times:0,back:0,none:0,short:0,add:0,rtn:0,stock:0,ord:0};
-    h+='<div class="tablewrap"><table class="rtable"><thead><tr><th class="l">業者</th><th>搬出台数</th><th>搬出回数</th><th>戻し台数</th><th>無い</th><th>不足</th><th>追加台数</th><th>返却台数</th><th>棚卸しの差</th><th>追加注文</th></tr></thead><tbody>';
-    ids.forEach(function(v){var x=md.by[v];Object.keys(T).forEach(function(k){T[k]+=x[k]});
+  else{
+    /* ひと目でわかる数字 */
+    var tile=function(k,v,sub){return '<div class="kpi"><div class="k">'+k+'</div><div class="v">'+v+'</div>'+(sub?'<div class="s">'+sub+'</div>':'')+'</div>'};
+    var pd=pct(T.down,T.plan),pu=pct(T.up,upBase(T));
+    h+='<div class="kpis">'+tile(ml+'の搬出',T.out+'<small>台</small>',T.times+'回')+tile('下ろした',T.down+'<small>台</small>',pd===null?'':'今日までの予定の'+pd+'%')+tile('上げた(戻し)',T.up+'<small>台</small>',pu===null?'':'下ろした分の'+pu+'%')
+      +tile('戻さずに返却',T.rtn+'<small>台</small>','')+tile('追加',T.add+'<small>台</small>',T.ord?'追加注文 '+T.ord+'件':'')+tile('棚卸しの差',(T.stock>0?'+':'')+T.stock+'<small>台</small>','')+'</div>';
+    /* 盛替え業者の作業(業者ごと) */
+    h+='<h3 style="margin:14px 0 4px">盛替え業者の作業(業者ごと)</h3><p class="hint" style="margin:0 0 6px">'+ml+'1日から今日までの確定した回収で、盛替え業者が各業者のNRボックスを何台下ろして(搬出確認)、何台上げたか(戻し)。下ろした率は予定の台数に対して、上げた率は下ろした台数(戻さずに返却した分を除く)に対してです。</p>'
+     +'<div class="tablewrap repw"><table class="rep"><thead><tr><th class="l">業者</th><th>予定</th><th>下ろした</th><th>下ろした率</th><th>上げた</th><th>上げた率</th><th>戻さず返却</th><th>未確認</th><th class="l">作業した盛替え業者</th></tr></thead><tbody>';
+    var row=function(name,x,cw){return '<tr><td class="l vn">'+name+'</td><td>'+x.plan+'</td><td><b>'+x.down+'</b></td>'+pctCell(pct(x.down,x.plan))+'<td><b>'+x.up+'</b></td>'+pctCell(pct(x.up,upBase(x)))+'<td>'+(x.rtnB||"")+'</td><td>'+(x.unk?'<span class="st warn">'+x.unk+'</span>':'')+'</td><td class="l" style="white-space:normal">'+esc(cw)+'</td></tr>'};
+    ids.filter(function(v){return md.by[v].plan>0}).forEach(function(v){var x=md.by[v];h+=row('<i class="chip" style="background:'+vcolor(v)+'"></i>'+esc(vname(v)),x,Object.keys(x.cw).join("・"))});
+    h+=row('<b>合計</b>',T,'')+'</tbody></table></div>';
+    var cos=Object.keys(md.crews).sort();
+    if(cos.length){h+='<h3 style="margin:14px 0 4px">盛替え業者ごと</h3><div class="tablewrap repw"><table class="rep"><thead><tr><th class="l">盛替え業者</th><th>下ろした</th><th>上げた</th><th>上げた率</th><th>戻さず返却</th><th class="l">担当した業者</th></tr></thead><tbody>';
+      cos.forEach(function(co){var x=md.crews[co];h+='<tr><td class="l"><b>'+esc(co)+'</b></td><td>'+x.down+'</td><td>'+x.up+'</td>'+pctCell(pct(x.up,upBase(x)))+'<td>'+(x.rtnB||"")+'</td><td class="l" style="white-space:normal">'+Object.keys(x.vids).map(function(v){return esc(vname(v))}).join("・")+'</td></tr>'});
+      h+='</tbody></table></div>'}
+    /* 業者ごとの記録 */
+    h+='<h3 style="margin:14px 0 4px">業者ごとの記録</h3><div class="tablewrap repw"><table class="rep"><thead><tr><th class="l">業者</th><th>搬出台数</th><th>搬出回数</th><th>戻し台数</th><th>無い</th><th>不足</th><th>追加台数</th><th>返却台数</th><th>棚卸しの差</th><th>追加注文</th></tr></thead><tbody>';
+    ids.forEach(function(v){var x=md.by[v];
       h+='<tr><td class="l vn"><i class="chip" style="background:'+vcolor(v)+'"></i>'+esc(vname(v))+'</td><td><b>'+x.out+'</b></td><td>'+x.times+'</td><td>'+x.back+'</td><td>'+(x.none||"")+'</td><td>'+(x.short||"")+'</td><td>'+(x.add||"")+'</td><td>'+(x.rtn||"")+'</td><td>'+(x.stock?(x.stock>0?"+":"")+x.stock:"")+'</td><td>'+(x.ord||"")+'</td></tr>'});
-    h+='<tr><td class="l"><b>合計</b></td><td><b>'+T.out+'</b></td><td>'+T.times+'</td><td>'+T.back+'</td><td>'+(T.none||"")+'</td><td>'+(T.short||"")+'</td><td>'+(T.add||"")+'</td><td>'+(T.rtn||"")+'</td><td>'+(T.stock?(T.stock>0?"+":"")+T.stock:"")+'</td><td>'+(T.ord||"")+'</td></tr>';
+    h+='<tr class="tot"><td class="l"><b>合計</b></td><td><b>'+T.out+'</b></td><td>'+T.times+'</td><td>'+T.back+'</td><td>'+(T.none||"")+'</td><td>'+(T.short||"")+'</td><td>'+(T.add||"")+'</td><td>'+(T.rtn||"")+'</td><td>'+(T.stock?(T.stock>0?"+":"")+T.stock:"")+'</td><td>'+(T.ord||"")+'</td></tr>';
     h+='</tbody></table></div>'}
-  h+='<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn" data-act="csv" data-k="sum">集計をCSVで保存</button><button class="btn" data-act="csv" data-k="det">明細をCSVで保存</button></div></section>';
+  h+='<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn" data-act="csv" data-k="sum">集計をCSVで保存</button><button class="btn" data-act="csv" data-k="det">明細をCSVで保存</button><button class="btn" data-act="csv" data-k="mon">月別の搬出台数をCSVで保存</button></div></section>';
+  /* 月別の搬出台数(6か月) */
+  var ms=monthsBack(m,6),mds={},vall={};ms.forEach(function(mm){mds[mm]=mm===m?md:monthData(mm,C.t);Object.keys(mds[mm].by).forEach(function(v){if(mds[mm].by[v].out)vall[v]=1})});
+  var vl=Object.keys(vall).sort(function(a,b){return vname(a)<vname(b)?-1:1});
+  h+='<section class="panel"><h2 style="margin-bottom:6px">月別の搬出台数</h2><p class="hint" style="margin:0 0 10px">'+ml+'までの6か月の、業者ごとの搬出台数(確定した回収の台数)です。</p>';
+  if(!vl.length)h+='<p class="empty">この6か月の搬出はありません。</p>';
+  else{var cs={},all=0;h+='<div class="tablewrap repw"><table class="rep"><thead><tr><th class="l">業者</th>'+ms.map(function(mm){return '<th'+(mm===m?' class="cur"':'')+'>'+(+mm.slice(5,7))+'月</th>'}).join("")+'<th>合計</th></tr></thead><tbody>';
+    vl.forEach(function(v){var t=0;h+='<tr><td class="l vn"><i class="chip" style="background:'+vcolor(v)+'"></i>'+esc(vname(v))+'</td>'+ms.map(function(mm){var n=(mds[mm].by[v]||{}).out||0;t+=n;cs[mm]=(cs[mm]||0)+n;return '<td'+(mm===m?' class="cur"':'')+'>'+(n||'<span class="hint">0</span>')+'</td>'}).join("")+'<td><b>'+t+'</b></td></tr>';all+=t});
+    h+='<tr class="tot"><td class="l"><b>合計</b></td>'+ms.map(function(mm){return '<td'+(mm===m?' class="cur"':'')+'><b>'+(cs[mm]||0)+'</b></td>'}).join("")+'<td><b>'+all+'</b></td></tr></tbody></table></div>'}
+  h+='</section>';
   /* 棚卸し */
   var tv=Object.keys(C.am).sort(function(a,b){return vname(a)<vname(b)?-1:1}),sv=ui.stv&&C.am[ui.stv]?ui.stv:tv[0];
   h+='<section class="panel"><h2 style="margin-bottom:6px">棚卸し</h2><p class="hint" style="margin:0 0 10px">現場で数えた実際の台数を入れて「棚卸しを記録」を押すと、保有台数を実数に合わせ、差を記録に残します。数えていない階は空のままにします。</p>';
   if(!sv)return h+'<p class="empty">利用中の業者がありません。</p></section>';
+  /* 今の保有台数と、最後の棚卸し(業者ごと) */
+  var stot=0;h+='<div class="tablewrap repw"><table class="rep"><thead><tr><th class="l">業者</th><th>今の保有台数</th><th>階の数</th><th class="l">最後の棚卸し</th><th>そのときの差</th></tr></thead><tbody>';
+  tv.forEach(function(v){var fl0=(D.vendors[v]||{}).floors||{},n=0,nf=0;Object.keys(fl0).forEach(function(f){var x=nrNum(fl0[f].h);if(x>0){n+=x;nf++}});stot+=n;
+    var last="",df=0;((D.plans[v]||{}).logs||[]).forEach(function(l){if(l.k!=="stock")return;if((l.d||"")>last){last=l.d;df=0}if(l.d===last)df+=Number(l.u)||0});
+    h+='<tr'+(v===sv?' class="cur"':'')+'><td class="l vn"><i class="chip" style="background:'+vcolor(v)+'"></i>'+esc(vname(v))+'</td><td><b>'+n+'</b></td><td>'+nf+'</td><td class="l">'+(last?esc(fmtD(last)):'<span class="hint">まだ</span>')+'</td><td>'+(last?(df>0?'+':'')+df:'')+'</td></tr>'});
+  h+='<tr class="tot"><td class="l"><b>合計</b></td><td><b>'+stot+'</b></td><td></td><td></td><td></td></tr></tbody></table></div><h3 style="margin:14px 0 4px">棚卸しを入れる</h3>';
   h+='<div class="set"><label>業者<select id="st-v" data-f="stv">'+tv.map(function(v){return '<option value="'+esc(v)+'"'+(v===sv?' selected':'')+'>'+esc(vname(v))+'</option>'}).join("")+'</select></label><label>棚卸しの日<input type="date" id="st-d" data-keep value="'+C.t+'"></label></div>';
   var fl=(D.vendors[sv]||{}).floors||{},fs=Object.keys(fl).map(Number).filter(function(f){return nrNum(fl[f].h)||nrNum(fl[f].w)}).sort(function(a,b){return b-a});
   h+='<div class="tablewrap"><table class="rtable"><thead><tr><th class="l">階</th><th>アプリの台数</th><th>実際の台数</th></tr></thead><tbody>';
@@ -3131,7 +3182,10 @@ function onClick(ev){
   }
   else if(act==="csv"){
     var cm=ui.rm||today().slice(0,7),md2=monthData(cm),k2=b.getAttribute("data-k");
-    if(k2==="sum")csvDownload("集計_"+cm+".csv",[["業者","搬出台数","搬出回数","戻し台数","無い","不足","追加台数","返却台数","棚卸しの差","追加注文"]].concat(Object.keys(md2.by).map(function(v){var x=md2.by[v];return [vname(v),x.out,x.times,x.back,x.none,x.short,x.add,x.rtn,x.stock,x.ord]})));
+    var pf=function(p){return p===null?"":p+"%"};
+    if(k2==="sum")csvDownload("集計_"+cm+".csv",[["業者","搬出台数","搬出回数","戻し台数","無い","不足","追加台数","返却台数","棚卸しの差","追加注文","今日までの予定","下ろした","下ろした率","上げた","上げた率","戻さず返却","未確認","作業した盛替え業者"]].concat(Object.keys(md2.by).map(function(v){var x=md2.by[v];return [vname(v),x.out,x.times,x.back,x.none,x.short,x.add,x.rtn,x.stock,x.ord,x.plan,x.down,pf(pct(x.down,x.plan)),x.up,pf(pct(x.up,upBase(x))),x.rtnB,x.unk,Object.keys(x.cw).join("・")]})));
+    else if(k2==="mon"){var ms2=monthsBack(cm,6),mm2={},va={};ms2.forEach(function(mm){mm2[mm]=monthData(mm);Object.keys(mm2[mm].by).forEach(function(v){if(mm2[mm].by[v].out)va[v]=1})});
+      csvDownload("月別搬出台数_"+cm+".csv",[["業者"].concat(ms2,["合計"])].concat(Object.keys(va).map(function(v){var t=0;return [vname(v)].concat(ms2.map(function(mm){var n=(mm2[mm].by[v]||{}).out||0;t+=n;return n}),[t])})))}
     else csvDownload("明細_"+cm+".csv",[["日付","時間","業者","階","台数","搬出EV","集積階","戻し階","配置","搬出確認","確認した人","戻し台数","戻しEV","戻した人"]].concat(md2.det));
     return;
   }

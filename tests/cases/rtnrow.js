@@ -32,6 +32,6 @@ const cur=await c.evaluate(()=>window.__FS);
 const a=await open('g1','kowa0371@gmail.com',false,cur);await a.click('button[data-tab=rec]');await a.waitForTimeout(600);
 const rec=await a.locator('tr:has(.st.bad:has-text("返却"))').first().innerText().catch(()=>'');console.log('管理者の記録:',rec.replace(/\s+/g,' '));ok(/戻さずに返却/.test(rec),'管理者の記録に「返却」として出る');
 await a.click('button[data-tab=rep]');await a.waitForTimeout(500);
-const row=await a.locator('table.rtable tbody tr').first().innerText().catch(()=>'');console.log('集計の行:',row.replace(/\s+/g,' '));
+const row=await a.locator('table.rep:has(th:has-text("返却台数")) tbody tr').first().innerText().catch(()=>'');console.log('集計の行:',row.replace(/\s+/g,' '));
 ok(/A社/.test(row),'集計に出る');
 console.log(bad?'NG '+bad+'件':'全部OK');await b.close()})();
