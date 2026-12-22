@@ -14,7 +14,7 @@ run(back, async ({ DB, C, N, NR, ok, see, till, tab, T, wait, sz, watch }) => {
 
   console.log("--- 送れていない入力があるまま、同じ端末で開き直す");
   const FS = "http://127.0.0.1:8085/**", memo = () => Object.values(DB.yoju_loads).filter(l => l.vid === "u_n1").flatMap(l => Object.values(l.items).map(x => JSON.parse(x).memo)).join();
-  await N.context().route(FS, r => r.abort()); await N.click("[data-act=edit] >> nth=0"); await N.click('.itc:has-text("ダクト") button'); await N.fill(".ito [data-i=memo]", "雨にぬらさない"); await N.click("[data-act=save]"); await see(N, /未送信 1件/, "サーバーに届かないと「未送信」と出る"); await back.sync(); ok(memo() === "", "まだサーバーには届いていない");
+  await N.context().route(FS, r => r.abort()); await N.click("[data-act=edit] >> nth=0"); await N.fill(".ito [data-i=memo]", "雨にぬらさない"); await N.click("[data-act=save]"); await see(N, /未送信 1件/, "サーバーに届かないと「未送信」と出る"); await back.sync(); ok(memo() === "", "まだサーバーには届いていない");
   const N3 = watch(await N.context().newPage()); await back.page(N3); await N3.goto(back.url); await see(N, /この画面は止めました/, "あとから開いた画面に切り替わる"); await N.context().unroute(FS);
   for (let i = 0; i < 300 && memo() !== "雨にぬらさない"; i++) { await wait(300); await back.sync() } ok(memo() === "雨にぬらさない", "前の画面で送れなかった入力を、あとの画面が送る");
   await N3.click("[data-act=logout]"); await N3.waitForSelector("#lg-email", { timeout: 20000 }); await NR.reload(); await NR.waitForSelector("text=ログアウト", { timeout: 20000 }); ok(await NR.locator("#lg-email").count() === 0, "夜間揚重でログアウトしても、NRボックスはログインしたまま"); ok(!N3.errs.length, "画面のエラーなし " + N3.errs.join("|")); await N3.close();
