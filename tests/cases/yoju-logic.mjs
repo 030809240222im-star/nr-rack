@@ -82,4 +82,8 @@ put(c.yjResettle("2026-12-01", N1, [], db)); eq(db["rolls/2026-12"].d["2026-12-0
 const big = { f: { 1: {} } }; for (let i = 0; i < 1600; i++) big.f[1]["k" + i] = { n: "x" + i, u: "", q: 1, p: "", d: "2026-01-" + String(i % 28 + 1).padStart(2, "0") };
 const bg = mg(J(big), J(c.yjStockPut(big, c.yjRoll(N1).stock.a, "2026-12-01"))); eq(Object.values(bg.f).reduce((a, x) => a + Object.keys(x).length, 0), 1500, "品目が増えすぎたら古いものから外す");
 eq(c.yjCsv([["a,b", 'c"d'], [1, null]]), "\ufeff\"a,b\",\"c\"\"d\"\r\n1,", "CSVの書き方");
+eq(c.yjCsv([["=1+1", "-10℃用", "@x", -5, "普通"]]).slice(1), "'=1+1,'-10℃用,'@x,-5,普通", "CSV: 数式として動く文字で始まる入力は、文字のままにする");
+eq([c.yjIdOk("loads", "2026-12-23_abc-1"), c.yjIdOk("loads", "2026-12-23_<b>"), c.yjIdOk("vendors", "x y")], [true, false, false], "文書のIDは、英数字と _ - だけを通す");
+eq(c.yjCleanLoad({ d: "2026-12-23", vid: "v", vn: "会社", at: "21:00", items: { a: { name: "材料", unit: "枚", total: 5, n: 0 }, "<b>": { name: "x" }, c: null }, parts: { p: { m: "a", f: "30", q: 5 } }, st: { p: { k: "ok", at: "x" } }, evil: 1 }),
+  { d: "2026-12-23", vid: "v", vn: "会社", made: "", at: "21:00", car: "", items: { a: { name: "材料", unit: "枚", total: 5, memo: "", n: 0 } }, parts: { p: { m: "a", f: 30, p: "", q: 5, n: 0 } }, st: { p: { k: "ok", ev: null, at: "x", co: "", by: "" } } }, "受け取った搬入の形をそろえる");
 console.log("計算の試験 すべてOK");

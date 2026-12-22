@@ -1,27 +1,28 @@
-// サーバー役: データ・ルール(repo/yoju-rules-block.txt と同じ判定を JavaScript に書き写したもの)・使用量の計算(Enterprise 版の数え方)
+// サーバー役: データ・ルール(tools/make-rules.py の YOJU と同じ判定を JavaScript に書き写したもの)・使用量の計算(Enterprise 版の数え方)
+const state={closed:false};/* true: ルールがまだ貼られていないとき(ぜんぶ断る) */
 const DB={},VER={},AC={},pages=new Set(),deny=[];const ADM=["admin@example.com","admin2@example.com"];
 const get=(c,id)=>(DB[c]||{})[id];const has=(c,id)=>!!get(c,id);const cl=x=>x===undefined?undefined:JSON.parse(JSON.stringify(x));
 const only=(o,k)=>Object.keys(o).every(x=>k.includes(x));const aff=(a,b)=>Object.fromEntries([...new Set([...Object.keys(a),...Object.keys(b)])].filter(k=>JSON.stringify(a[k])!==JSON.stringify(b[k])).map(k=>[k,1]));
 const isAdm=u=>!!u&&u.emailVerified&&ADM.includes(u.email.toLowerCase());const P=u=>get("yoju_people",u.uid);const okP=u=>!!u&&!!P(u)&&!has("yoju_blocked",u.uid);
 const crew=u=>okP(u)&&P(u).role==="crew";const ven=(u,v)=>okP(u)&&P(u).role==="vendor"&&P(u).vid===v;const tx=(v,n)=>typeof v==="string"&&v.length<=n;const sz=o=>Object.keys(o||{}).length;
-const opn=id=>Date.now()<Date.parse(id.split("_")[0]+"T00:00:00Z")+51*36e5;const ld=d=>!!d.items&&sz(d.items)<=100&&!!d.parts&&sz(d.parts)<=1000;const isMap=x=>x===undefined||(typeof x==="object"&&!Array.isArray(x));
+const opn=id=>Date.now()<Date.parse(id.split("_")[0]+"T00:00:00Z")+51*36e5;const keys=m=>isMap(m)&&!!m&&/^[\w-]*$/.test(Object.keys(m).join("")),idOk=id=>/^\d{4}-\d\d-\d\d_[\w-]{1,60}$/.test(id),mk=d=>keys(d.st||{})&&keys(d.rc||{})&&keys(d.w||{});const ld=d=>keys(d.items)&&sz(d.items)<=100&&keys(d.parts)&&sz(d.parts)<=1000&&tx(d.vn,100)&&tx(d.at,10)&&tx(d.car,100);const isMap=x=>x===undefined||(typeof x==="object"&&!Array.isArray(x));
 function may(u,op,c,id,now,nx){ // op: get list create update delete
-  const a=isAdm(u);if(!u)return false;const rd=op==="get"||op==="list";
+  if(state.closed)return false;const a=isAdm(u);if(!u)return false;const rd=op==="get"||op==="list";
   switch(c){
     case "yoju_admin":return rd&&a;
     case "config":return a;
     case "yoju_config":case "yoju_nights":return rd?a||okP(u):a;
     case "yoju_people":if(rd)return a||u.uid===id;if(op!=="create")return a;return a||(u.uid===id&&!has("yoju_blocked",id)&&only(nx,["role","vid","company","name","email","at","code"])&&tx(nx.company,100)&&tx(nx.name,100)&&tx(nx.email,200)&&((nx.role==="crew"&&nx.vid==="")||(nx.role==="vendor"&&(nx.vid===id||(typeof nx.code==="string"&&(get("yoju_codes",nx.code)||{}).vid===nx.vid)))));
     case "yoju_blocked":return rd?a||u.uid===id:a;
-    case "yoju_codes":if(op==="get")return true;if(op==="create")return a||(ven(u,nx.vid)&&only(nx,["vid","company","at"]));return a;
-    case "yoju_vendors":if(rd)return a||crew(u)||(op==="get"&&ven(u,id));if(op==="create")return a||(ven(u,id)&&u.uid===id&&only(nx,["name","tel","code","at"])&&tx(nx.name,100)&&tx(nx.tel,30));if(op==="update")return a||(ven(u,id)&&only(aff(now,nx),["tel","tana"])&&tx(nx.tel,30)&&tx(nx.tana||"",10));return a;
+    case "yoju_codes":if(op==="get")return true;if(op==="create")return a||(ven(u,nx.vid)&&/^[A-Z0-9]{4,10}$/.test(id)&&only(nx,["vid","company","at"])&&tx(nx.company,100));return a;
+    case "yoju_vendors":if(rd)return a||crew(u)||(op==="get"&&ven(u,id));if(op==="create")return a||(ven(u,id)&&u.uid===id&&only(nx,["name","tel","code","at"])&&tx(nx.name,100)&&tx(nx.tel,30)&&tx(nx.code,10));if(op==="update")return a||(ven(u,id)&&only(aff(now,nx),["tel","tana"])&&tx(nx.tel,30)&&tx(nx.tana||"",10));return a;
     case "yoju_loads":if(rd)return a||crew(u)||(!!now&&ven(u,now.vid));
-      if(op==="create")return a||(ven(u,nx.vid)&&opn(id)&&only(nx,["d","vid","vn","made","at","car","items","parts"])&&nx.d===id.split("_")[0]&&ld(nx));
+      if(op==="create")return a||(ven(u,nx.vid)&&idOk(id)&&opn(id)&&only(nx,["d","vid","vn","made","at","car","items","parts"])&&nx.d===id.split("_")[0]&&ld(nx));
       if(op==="update")return a||(ven(u,now.vid)&&opn(id)&&only(aff(now,nx),["vn","at","car","items","parts","log","ack"])&&ld(nx));
       return a||(ven(u,now.vid)&&opn(id)&&!sz((get("yoju_marks",id)||{}).st)&&!sz((get("yoju_marks",id)||{}).rc));
     case "yoju_marks":if(rd)return a||crew(u)||(!!now&&ven(u,now.vid));
-      if(op==="create")return a||(crew(u)&&opn(id)&&only(nx,["d","vid","st","rc","cack","w"])&&nx.vid===(get("yoju_loads",id)||{}).vid);
-      if(op==="update")return a||(crew(u)&&opn(id)&&only(aff(now,nx),["st","rc","cack","w"]));
+      if(op==="create")return a||(crew(u)&&opn(id)&&only(nx,["d","vid","st","rc","cack","w"])&&nx.vid===(get("yoju_loads",id)||{}).vid&&mk(nx));
+      if(op==="update")return a||(crew(u)&&opn(id)&&only(aff(now,nx),["st","rc","cack","w"])&&mk(nx));
       return a||(!!now&&ven(u,now.vid)&&opn(id)&&!sz(now.st)&&!sz(now.rc));
     case "yoju_old":if(op==="get")return a||crew(u)||(!!now&&ven(u,now.vid));return a;
     case "yoju_rolls":return rd?a||crew(u):a;
@@ -52,4 +53,4 @@ async function srv(op,...a){
     const own=w.some(q=>q.f==="vid"&&q.op==="=="&&ven(u,q.v));if(!(isAdm(u)||(crew(u)&&/loads|marks|vendors|nights|rolls/.test(c))||(/loads|marks/.test(c)&&own)||(c==="yoju_nights"&&okP(u))))return no(u.uid,"list",c);
     if(d)add("read",c,Math.max(1,Math.ceil(Object.values(DB[c]||{}).reduce((s,x)=>s+by(x),0)/4096))+(isAdm(u)?0:2));return {l:cl(l)}}
   const e=op==="set"?wr(u,"set",c,id,d,m):wr(u,"del",c,id);if(e)return e;push();return {ok:1}}
-module.exports={DB,AC,VER,pages,deny,srv,USE,get,cl,sz,by};
+module.exports={state,DB,AC,VER,pages,deny,srv,USE,get,cl,sz,by};

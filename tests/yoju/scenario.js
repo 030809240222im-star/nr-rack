@@ -27,6 +27,10 @@ module.exports = async (back, after) => {
   const [E1, E2] = back.admins; await back.account(E1, { verified: true, name: "管理 太郎" }); await back.account(E2, { verified: true, name: "管理 花子" });
   for (const e of ["v1@a.jp", "v2@a.jp", "c1@y.jp", "x1@b.jp", "n1@c.jp"]) await back.account(e);
 
+  if (back.closed) {
+    console.log("--- ルールをまだ貼っていないとき"); back.closed(true); const P = await dev(); await login(P, "s0@e.jp"); await P.waitForSelector("text=メールアドレスかパスワードが違います", { timeout: LIMIT }); await back.account("s0@e.jp"); await login(P, "s0@e.jp"); await see(P, /まだ準備中です。管理者が Firebase のルールを貼り直すと使えます/, "ルールを貼る前に開くと、準備中と出る");
+    back.closed(false); await P.reload(); await see(P, /はじめての登録/, "貼ったあとに開き直すと、使える"); await P.close(); back.done(P); pages.pop(); back.deny.length = 0;
+  }
   console.log("--- 管理者が開く・古い夜を締める");
   const A = await dev(pc), A2 = await dev(pc); await A.waitForSelector("#lg-google"); await fit(A, "ログインの画面");
   await Promise.all([login(A, E1), login(A2, E2)]); await see(A, /この夜の搬入は、入っていません/, "管理者はログインするだけで管理者の画面");
