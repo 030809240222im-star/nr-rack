@@ -1045,8 +1045,8 @@ function tasks(){return MEMO.tasks||(MEMO.tasks=tasks0())}
 function tasks0(){
   var t=today(),o=[],lf={},un=[],ne=[],old=[];
   /* 使い始めるときにすること(本番だけ) */
-  if(ENV.mode==="db"&&LOADED.config&&!Object.keys(D.config).length)o.push({t:"階とエレベーターの設定がまだです",s:"「NRボックスのアプリの階とEVの設定を写す」を押すと、同じ設定になります",k:"set",w:1});
-  if(ENV.mode==="db"&&LOADED.vendors&&!vendorIds().length)o.push({t:"搬入業者がまだ登録していません",s:"「設定」の下のほうにあるQRコードを、搬入業者と揚重業者に渡してください",k:"set"});
+  if(ENV.mode==="db"&&LOADED.config&&!Object.keys(D.config).length)o.push({t:"階とEVの設定がまだです",s:"「NRボックスのアプリの階とEVの設定を写す」を押すと、同じ設定になります",k:"set",w:1});
+  if(ENV.mode==="db"&&LOADED.vendors&&!vendorIds().length)o.push({t:"搬入業者の登録がまだです",s:"「設定」の下のほうにあるQRコードを、搬入業者と揚重業者に渡してください",k:"set"});
   Object.keys(D.loads).forEach(function(id){var l=D.loads[id];if(!l.items||l.d<yjAdd(t,-1))return;
     if(l.d>=t){var x=yjLefts(l);if(x.length)(lf[l.d]=lf[l.d]||[]).push(l.vn+" "+x[0].name+(x.length>1?"ほか"+(x.length-1)+"種類":""));if(yjParts(l).some(function(p){return !yjEvs(p.f,CFG).length}))ne.push(l)}
     yjIssues(l).forEach(function(x){if(!x.seen)un.push({l:l,x:x})})});

@@ -40,7 +40,7 @@ module.exports = async (back, after) => {
   ok(stq("u_v1") === 150, "2人の管理者が同時に開いても、在庫は二重に足されない(100+50=" + stq("u_v1") + "枚)");
   ok(sz(DB.yoju_loads) === 0 && sz(DB.yoju_marks) === 0 && sz(DB.yoju_old) === 4, "締めた夜の細かい記録は、会社ごとの文書に移り、いつも読む入れ物は空になる"); ok(!(DB.yoju_vendors || {}).u_v1, "登録のない業者を作らない");
 
-  await A2.click(".modebtn"); await see(A2, /階とエレベーターの設定がまだです.*搬入業者がまだ登録していません/, "使い始めるときにすることが、管理者に出る");
+  await A2.click(".modebtn"); await see(A2, /階とEVの設定がまだです.*搬入業者の登録がまだです/, "使い始めるときにすることが、管理者に出る");
 
   console.log("--- 登録");
   const V = await dev(); await login(V, "v1@a.jp"); await see(V, /はじめての登録/, "はじめての人は登録の画面"); await V.click("[data-k=vendor]"); await V.fill("#r-co", "大成内装"); await V.fill("#r-name", "佐藤"); await V.fill("#r-tel", "090-1111-2222"); await fit(V, "登録の画面"); await V.click("[data-act=regsend]");
