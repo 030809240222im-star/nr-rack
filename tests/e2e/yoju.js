@@ -1,6 +1,6 @@
 // 夜間揚重: 本物の Firebase の部品と、エミュレーター(本物のルール)での通し試験。動かし方は README.md
 const run = require("../yoju/scenario.js"), back = require("../yoju/emu.js")(8099);
-run(back, async ({ DB, C, N, NR, ok, see, till, tab, T, wait, sz, watch, M, day }) => {
+run(back, async ({ DB, C, N, NR, ok, see, till, tab, T, wait, sz, watch }) => {
   console.log("--- NRボックスのじゃまをしない(同じブラウザで両方を開いたまま)");
   const nrw = async () => ((await back.list("vendors")).u_n1.floors["16"] || {}).w, put = async v => { await NR.fill("#w-16", String(v)); await NR.locator("#w-16").blur(); for (let i = 0; i < 100 && await nrw() !== v; i++) await wait(200); return nrw() };
   await NR.click("button[data-tab=vin]"); await NR.waitForSelector("#w-16"); ok(await put(3) === 3, "夜間揚重を開いたままでも、NRボックスの入力がサーバーに届く");
@@ -8,9 +8,9 @@ run(back, async ({ DB, C, N, NR, ok, see, till, tab, T, wait, sz, watch, M, day 
   ok(await put(2) === 2, "そのあとも、NRボックスの入力がサーバーに届く"); ok(await NR.locator(".syncbad").count() === 0, "NRボックスに「届いていません」が出ていない");
 
   console.log("--- 電波が切れているあいだの入力");
-  await tab(C, "floor"); await C.waitForSelector(".flr [data-act=ok],[data-act=floor]"); if (!await C.$(".flr.open [data-act=ok]")) await C.click("[data-act=next]").catch(() => { }); await back.sync(); const n = sz(M().st);
-  await C.context().setOffline(true); await C.click(".flr.open [data-act=ok] >> nth=0"); await see(C, /未送信 1件/, "電波がないあいだは「未送信」と出る"); await back.sync(); ok(sz(M().st) === n, "まだサーバーには届いていない"); await C.context().setOffline(false);
-  for (let i = 0; i < 300; i++) { await back.sync(); if (sz(M().st) === n + 1) break; await wait(300) } ok(sz(M().st) === n + 1, "電波が戻ると、自動で届く"); await see(C, /^(?!.*未送信)/, "「未送信」が消える");
+  await tab(C, "floor"); await C.waitForSelector(".flr [data-act=ok],[data-act=floor]"); if (!await C.$(".flr.open [data-act=ok]")) await C.click("[data-act=next]").catch(() => { }); await back.sync(); const put1 = () => Object.values(DB.yoju_marks).reduce((a, m) => a + sz(m.st), 0), n = put1();/* どの搬入に付けたかは問わず、置いた記録の合計で見る */
+  await C.context().setOffline(true); await C.click(".flr.open [data-act=ok] >> nth=0"); await see(C, /未送信 1件/, "電波がないあいだは「未送信」と出る"); await back.sync(); ok(put1() === n, "まだサーバーには届いていない"); await C.context().setOffline(false);
+  for (let i = 0; i < 300; i++) { await back.sync(); if (put1() === n + 1) break; await wait(300) } ok(put1() === n + 1, "電波が戻ると、自動で届く"); await see(C, /^(?!.*未送信)/, "「未送信」が消える");
 
   console.log("--- 送れていない入力があるまま、同じ端末で開き直す");
   const FS = "http://127.0.0.1:8085/**", memo = () => Object.values(DB.yoju_loads).filter(l => l.vid === "u_n1").flatMap(l => Object.values(l.items).map(x => JSON.parse(x).memo)).join();
