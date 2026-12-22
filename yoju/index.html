@@ -1,0 +1,1767 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>夜間揚重 振り分け</title>
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" type="image/png" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="夜間揚重"><meta name="theme-color" content="#1b2046">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap">
+<style>
+/* 色と書体は NRボックス ラック調整と同じ。上の帯だけ夜の紺にして、NRボックスのアプリと見分けられるようにする */
+:root{
+  --bg:#eceff1; --surface:#ffffff; --surface2:#f3f5f6; --fg:#13222b; --muted:#53636c; --line:#d3dadf;
+  --accent:#3a3f9f; --accent-fg:#ffffff; --soft:#e7e8f6;
+  --ok:#1c7f4d; --okbg:#e2f3ea; --warn:#85570b; --warnbg:#f9eed6; --bad:#b93030; --badbg:#f8e0e0; --offbg:#e3e7ea;
+  --now:#c4560f; --now-fg:#ffffff; --nowbg:#fdebdc; --night:#1b2046; --night-fg:#ffffff;
+  --c0:#2f6fd6; --c1:#e07b2a; --c2:#2a9d8f; --c3:#a64fc4; --c4:#c9a227; --c5:#d1495b; --c6:#5c7a3a; --c7:#6b7a8f; --c8:#8a5a2b; --c9:#e58ab0; --c10:#3d4fa8; --c11:#5fb7d4;
+  --f-head:"Zen Kaku Gothic New","Hiragino Sans","Yu Gothic",sans-serif;
+  --f-body:"BIZ UDPGothic","Hiragino Sans","Yu Gothic",sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0f1a20; --surface:#16242c; --surface2:#1c2d37; --fg:#e6edf0; --muted:#9fb0b9; --line:#2f434f;
+  --accent:#a9aefc; --accent-fg:#14163a; --soft:#262b55;
+  --ok:#4cc38a; --okbg:#173326; --warn:#e0aa4a; --warnbg:#3a2f15; --bad:#f28b8b; --badbg:#3d1d1f; --offbg:#1a262d;
+  --now:#f08a3c; --now-fg:#1a0e05; --nowbg:#3d2614; --night:#0b0e27; --night-fg:#e6edf0; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0f1a20; --surface:#16242c; --surface2:#1c2d37; --fg:#e6edf0; --muted:#9fb0b9; --line:#2f434f;
+  --accent:#a9aefc; --accent-fg:#14163a; --soft:#262b55;
+  --ok:#4cc38a; --okbg:#173326; --warn:#e0aa4a; --warnbg:#3a2f15; --bad:#f28b8b; --badbg:#3d1d1f; --offbg:#1a262d;
+  --now:#f08a3c; --now-fg:#1a0e05; --nowbg:#3d2614; --night:#0b0e27; --night-fg:#e6edf0; color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%;scroll-padding-top:84px}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:16px;line-height:1.55;touch-action:manipulation;overflow-x:clip}
+h1,h2,h3,p{margin:0}
+h1,h2,h3{font-family:var(--f-head);line-height:1.3;text-wrap:balance}
+h2{font-size:21px;font-weight:900}h3{font-size:17px;font-weight:700}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.in{max-width:760px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.in.wide{max-width:1100px}
+#top{background:var(--night);color:var(--night-fg);padding:calc(12px + env(safe-area-inset-top,0px)) 0 12px}
+#top .in{display:flex;align-items:center;gap:10px 12px;flex-wrap:wrap}
+#top h1{font-size:20px;font-weight:900;flex:1 1 auto}
+#top svg{width:30px;height:30px;flex:none}
+#top h1{flex:0 1 auto}
+#role{font-size:13px;font-weight:700;border:1px solid currentColor;border-radius:999px;padding:1px 11px;opacity:.92}
+#acct{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;font-size:13.5px}#acct:empty{display:none}#acct>span{overflow-wrap:anywhere;opacity:.85}
+#acct button{border:1.5px solid color-mix(in srgb,currentColor 45%,transparent);background:none;border-radius:9px;min-height:38px;padding:2px 11px;font-weight:700;font-size:13.5px}#acct .modebtn{background:var(--night-fg);color:var(--night);border-color:transparent}:root[data-theme="dark"] #acct .modebtn{color:#0b0e27}
+/* タブ。下までスクロールしても画面の上に残す(NRボックスと同じ) */
+#tabbar{position:sticky;top:0;z-index:20;background:var(--bg);padding:8px 0;box-shadow:0 6px 6px -6px rgba(0,0,0,.28)}#tabbar[hidden]{display:none}
+#tabs{display:flex;gap:6px}#tabs button{border:2px solid var(--line);background:var(--surface);border-radius:11px;min-height:46px;padding:2px 14px;font-family:var(--f-head);font-weight:700;font-size:15.5px;line-height:1.25;white-space:nowrap}
+#tabs button[aria-selected="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
+#tabs.few button{flex:1 1 0;font-size:17px;min-height:50px;padding:2px 6px}#tabs.few button:nth-last-child(4),#tabs.few button:nth-last-child(4)~button{font-size:16px;padding:2px}
+#tabs .cnt{margin-left:5px}
+@media (max-width:700px){#tabs:not(.few){overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}#tabs:not(.few)::-webkit-scrollbar{display:none}#tabs:not(.few) button{flex:0 0 auto}}
+.pvb{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}@media (max-width:400px){.pvb{gap:6px}.pvb .btn.sm{padding:2px 6px;font-size:13.5px}}
+.note.pv{background:var(--soft);color:var(--fg);border:2px solid var(--accent)}.note.pv select{width:auto;max-width:100%;min-height:42px;padding:4px 8px}
+#app{display:flex;flex-direction:column;gap:14px;padding-top:14px;padding-bottom:calc(48px + env(safe-area-inset-bottom,0px))}
+a{color:var(--accent);white-space:nowrap}.muted{color:var(--muted)}.hint{color:var(--muted);font-size:14px}.badt{color:var(--bad)}.okt{color:var(--ok)}
+.num{font-family:var(--f-head);font-weight:900;font-variant-numeric:tabular-nums}
+
+.try{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:0 12px;font-size:13.5px;color:var(--muted);margin:-8px 0 -8px}.try .link{font-size:13.5px;padding:4px 0}
+.pickv{max-width:480px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:center;font-weight:700;font-size:15px}
+
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tabs button,.dchips button,.dchips label{border:2px solid var(--line);background:var(--surface);border-radius:11px;min-height:44px;padding:2px 13px;font-weight:700;font-size:15px;line-height:1.25;display:inline-flex;align-items:center;gap:6px}
+.tabs button[aria-selected="true"],.dchips button[aria-pressed="true"],.dchips label.on{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
+.cnt{display:inline-block;min-width:20px;padding:0 6px;border-radius:10px;background:var(--bad);color:var(--surface);font-size:12.5px;line-height:20px;text-align:center;font-weight:700}
+.dchips{display:grid;grid-template-columns:repeat(auto-fill,minmax(80px,1fr));gap:6px}.dchips button,.dchips label{flex-direction:column;justify-content:center;gap:0;padding:4px 2px;font-size:14.5px;min-height:50px;white-space:nowrap;cursor:pointer}.dchips small{font-weight:400;font-size:13px}.dchips small:only-child{font-weight:700;font-size:14px}
+.dchips label{position:relative;overflow:hidden}.dchips label input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}.dchips label input::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;cursor:pointer}
+.dchips label:focus-within{outline:3px solid var(--accent);outline-offset:2px}
+
+.note{background:var(--warnbg);color:var(--warn);border-radius:11px;padding:10px 13px;font-size:14.5px;display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;justify-content:space-between}
+.note>span{flex:1 1 220px}.note.msg{position:sticky;top:calc(var(--tabh,0px) + 6px);z-index:9;box-shadow:0 6px 14px -8px rgba(0,0,0,.45)}
+.note.bad{background:var(--badbg);color:var(--bad)}.note.ok{background:var(--okbg);color:var(--ok)}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.head{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline;justify-content:space-between}
+.empty{color:var(--muted);padding:6px 0}
+
+.btn{border:2px solid var(--line);background:var(--surface);border-radius:11px;min-height:44px;padding:4px 14px;font-weight:700;font-size:15px}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
+.btn.danger{color:var(--bad)}.btn.sm{min-height:38px;padding:2px 11px;font-size:14px}
+.big{border:2px solid var(--line);border-radius:13px;min-height:54px;font-size:18px;font-weight:700;font-family:var(--f-head);background:var(--surface2);width:100%;padding:4px 10px}
+.big.primary{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+.big.okb{background:var(--ok);border-color:var(--ok);color:var(--surface)}
+.link{border:0;background:none;color:var(--accent);font-weight:700;text-decoration:underline;text-underline-offset:3px;padding:8px 4px;min-height:44px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.two{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:8px}.two .sm2{font-size:14.5px;line-height:1.3;padding:4px 2px}
+
+input[type=number],input[type=text],input[type=email],input[type=password],input[type=tel],input[type=date],input[type=month],input[type=time],select,textarea{border:2px solid var(--line);background:var(--surface);border-radius:10px;padding:8px 10px;min-height:46px;font-size:16px;width:100%}
+input[type=number]{text-align:right;font-variant-numeric:tabular-nums;font-weight:700;font-size:18px;-moz-appearance:textfield;appearance:textfield}
+input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+textarea{min-height:76px;resize:vertical}
+input.err{border-color:var(--bad);background:var(--badbg)}
+.lbl{display:flex;flex-direction:column;gap:5px;font-weight:700;font-size:15px}.lbl>small{font-weight:400;color:var(--muted);font-size:13.5px}
+.stepper{display:inline-flex;align-items:stretch;border:2px solid var(--line);border-radius:12px;overflow:hidden;background:var(--surface)}
+.stepper input[type=number]{border:0;border-radius:0;text-align:center;width:3.4em;padding:6px 2px;background:none}
+.stp{border:0;background:var(--surface2);min-width:46px;font-size:22px;font-weight:700;line-height:1;touch-action:none;-webkit-user-select:none;user-select:none}
+.pch{display:flex;flex-wrap:wrap;gap:6px}
+.pch button{border:2px solid var(--line);background:var(--surface);border-radius:10px;min-height:44px;padding:2px 12px;font-weight:700;font-size:15px;max-width:100%;overflow-wrap:anywhere}
+.pch button[aria-pressed="true"]{background:var(--fg);border-color:var(--fg);color:var(--bg)}
+
+/* 会社の名札・場所の札 */
+.nt{display:inline-block;font-weight:700;border-radius:6px;padding:1px 9px;font-size:14px;line-height:1.55;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle}
+.place{display:inline-block;background:var(--fg);color:var(--bg);font-weight:700;border-radius:8px;padding:1px 12px;font-size:17px;max-width:100%;overflow-wrap:anywhere}
+.pill{display:inline-block;border-radius:999px;padding:1px 11px;font-size:13.5px;font-weight:700;background:var(--surface2);color:var(--muted);border:1px solid var(--line)}
+.pill.ok{background:var(--okbg);color:var(--ok);border-color:transparent}.pill.bad{background:var(--badbg);color:var(--bad);border-color:transparent}.pill.now{background:var(--nowbg);color:var(--now);border-color:transparent}
+
+/* 総数を行き先ごとに切り分けた帯 */
+.ab{display:flex;gap:2px;height:38px}
+.ab i{font-style:normal;background:var(--accent);color:var(--accent-fg);display:flex;align-items:center;justify-content:center;font-size:13.5px;font-weight:700;overflow:hidden;white-space:nowrap;container-type:size;min-width:3px}
+.ab i:first-child{border-radius:9px 0 0 9px}.ab i:last-child{border-radius:0 9px 9px 0}.ab i:only-child{border-radius:9px}
+.ab i span{display:none}@container (min-width:33px){.ab i span{display:inline}}
+.ab i.ok{background:var(--ok);color:var(--surface)}.ab i.df{background:var(--bad);color:var(--surface)}
+.ab i.left{background:repeating-linear-gradient(135deg,var(--nowbg) 0 7px,var(--surface) 7px 14px);color:var(--now);border:2px dashed var(--now)}
+.ab i.over{background:var(--bad);color:var(--surface)}
+
+/* 1回の搬入のカードと、種類ごとの行 */
+.nowt{color:var(--now)}.nm{overflow-wrap:anywhere}.num small{font-size:.62em;font-weight:700;margin-left:1px}
+.link.sm{min-height:38px;padding:2px 4px;font-size:14.5px}
+.kds,.its,.aq,.sgs,.rcs,.jobs,.prv,.dst,.ed-rows{list-style:none;margin:0;padding:0}
+.mat{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.dl-h{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center}.dl-h .tm{font-family:var(--f-head);font-weight:900;font-size:20px;line-height:1.2}
+.kd{border-top:1px solid var(--line);padding:11px 0;display:flex;flex-direction:column;gap:9px}.kd:last-child{padding-bottom:2px}
+.kd-h,.itc button{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:1px 12px;align-items:baseline;width:100%;border:0;background:none;padding:0;text-align:left;min-height:46px}
+.kd-h .nm,.itc .nm{font-size:16.5px;line-height:1.4}.kd-h .num,.itc .num{font-size:22px;line-height:1.2;white-space:nowrap}
+.kd-s{grid-column:1/-1;font-size:14.5px;color:var(--muted)}.kd-h .kd-s::after{content:" ▼";font-size:13px}.kd-h[aria-expanded="true"] .kd-s::after{content:" ▲"}
+.mm{font-size:14.5px;background:var(--warnbg);color:var(--warn);border-radius:8px;padding:5px 10px;font-weight:700}
+.dst li{display:grid;grid-template-columns:3.4em minmax(0,1fr) auto minmax(4.6em,auto);gap:2px 10px;align-items:center;padding:7px 0;border-top:1px solid var(--line)}
+.dst .f,.sg-h .f{font-family:var(--f-head);font-weight:900;font-size:18px;white-space:nowrap}
+.dst .p{overflow-wrap:anywhere}.dst .q{font-weight:700;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}.dst .s{text-align:right;font-size:14.5px;white-space:nowrap}.dst .x{grid-column:2/-1;font-size:14.5px}
+
+.nb{border:2px solid var(--accent)}
+
+/* 入力の画面 */
+.stepn{display:flex;flex-direction:column;gap:13px}
+.its{display:flex;flex-direction:column;gap:8px}
+.itc{border:1px solid var(--line);border-radius:12px;padding:9px 12px}.ito{border:2px solid var(--accent);border-radius:13px;padding:13px;display:flex;flex-direction:column;gap:12px}
+.lbl .hint{font-weight:400}
+.prv{max-height:230px;overflow:auto;border:1px solid var(--line);border-radius:10px;background:var(--surface)}.prv li{display:flex;justify-content:space-between;gap:12px;padding:6px 11px;border-top:1px solid var(--line)}.prv li:first-child{border-top:0}.prv b{white-space:nowrap}
+.addbox{background:var(--soft);border-radius:13px;padding:13px;display:flex;flex-direction:column;gap:14px}
+.frange{display:grid;grid-template-columns:auto auto auto;justify-content:start;gap:6px 8px;align-items:center;font-weight:700}
+.qline{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-weight:700}.qline input{width:6em}
+.aq li{display:grid;grid-template-columns:minmax(0,1fr) 5em auto auto;gap:4px 8px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}.aq .nm{line-height:1.35}.aq .nm small{display:block;font-weight:400;font-size:14px;color:var(--now)}
+.btn[aria-pressed="true"]{background:var(--fg);border-color:var(--fg);color:var(--bg)}
+.sgs{display:flex;flex-direction:column;gap:8px}.sgs>li{border:1px solid var(--line);border-radius:12px;overflow:hidden}.sgs>li>.row{padding:10px 12px;border-top:1px solid var(--line)}
+.sg-h{display:flex;flex-wrap:wrap;gap:2px 11px;align-items:baseline;width:100%;border:0;background:var(--surface2);padding:10px 12px;text-align:left;min-height:48px}.sg-h .muted{margin-left:auto;font-size:14.5px}.sg-h .muted::after{content:" ▼";font-size:13px}.sg-h[aria-expanded="true"] .muted::after{content:" ▲"}
+.ed-rows li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:8px 12px;border-top:1px solid var(--line)}.ed-rows li.lock{background:var(--okbg)}.ed-rows .p{overflow-wrap:anywhere;line-height:1.35}.qu{display:flex;align-items:center;gap:6px}.qu input{width:5.2em}
+.foot{position:sticky;bottom:0;z-index:6;background:var(--surface);border:1px solid var(--line);border-radius:14px 14px 0 0;padding:12px 14px calc(12px + env(safe-area-inset-bottom,0px));margin-bottom:calc(-48px - env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:9px;box-shadow:0 -8px 18px -12px rgba(0,0,0,.35)}
+.foot .left{font-weight:700}
+
+/* 揚重業者: 進み具合 */
+.prog{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+.prog .l{display:flex;justify-content:space-between;align-items:baseline;gap:10px}.prog .l>*{white-space:nowrap}.prog .l .num{font-size:26px;line-height:1.1}
+.pbar{height:12px;border-radius:6px;background:var(--offbg);overflow:hidden;display:flex}.pbar i{display:block;background:var(--ok)}.pbar i.df{background:var(--bad)}
+.evp{display:flex;gap:5px;align-items:center;font-size:14px;font-weight:700;flex-wrap:wrap}
+.evp button{border:2px solid var(--line);background:var(--surface);border-radius:9px;min-height:44px;flex:1 1 40px;min-width:40px;max-width:66px;font-weight:700;padding:0 4px}
+.evp button[aria-pressed="true"]{background:var(--fg);border-color:var(--fg);color:var(--bg)}
+
+/* 揚重業者: 建物の断面。左の柱はエレベーターの通り道、開いている階にかごが止まる */
+.tower{list-style:none;margin:0;padding:0;background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:clip}
+.flr{position:relative;border-top:4px solid var(--offbg)}.flr:first-child{border-top:0}
+.flr::before{content:"";position:absolute;left:0;top:-4px;bottom:0;width:30px;background:var(--offbg)}
+.flr-h{position:relative;display:grid;grid-template-columns:30px auto minmax(0,1fr) auto;gap:0 12px;align-items:center;width:100%;border:0;background:none;text-align:left;padding:0 14px 0 0;min-height:64px}
+.cage{justify-self:center;width:18px;height:18px;border-radius:4px;background:var(--surface);border:3px solid var(--muted)}
+.flr.done .cage{background:var(--ok);border-color:var(--ok)}.flr.open .cage{width:24px;height:32px;background:var(--nowbg);border-color:var(--now);background-image:linear-gradient(90deg,transparent calc(50% - 1px),var(--now) 0 calc(50% + 1px),transparent 0)}
+.fno{font-family:var(--f-head);font-weight:900;font-size:27px;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap}.fno small{font-size:15px;font-weight:700}
+.fin{font-size:14px;line-height:1.35;color:var(--muted);overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.fct{font-family:var(--f-head);font-weight:900;font-size:19px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.flr.done .fct,.flr.done .fno{color:var(--ok)}
+.flr-b{position:relative;padding:2px 12px 16px 42px;display:flex;flex-direction:column;gap:14px}
+.spot{display:flex;flex-direction:column;gap:8px}
+.grp{border:2px solid var(--line);border-radius:13px;padding:12px;display:flex;flex-direction:column;gap:11px}.grp-h{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.jobs>li,.rcs>li{border-top:1px solid var(--line);padding:11px 0;display:flex;flex-direction:column;gap:8px}.jobs>li:last-child{padding-bottom:0}
+.jobs .w,.rcs .w{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center}.w .nm{font-size:16.5px;line-height:1.4}.w .num{font-size:26px;line-height:1.1;white-space:nowrap}
+.jobs>li.ok,.jobs>li.df{gap:0;padding:7px 0}.jobs>li.ok .nm{color:var(--ok)}.jobs>li.df .nm{color:var(--bad)}.jobs>li.ok .num,.jobs>li.df .num{font-size:19px}
+.w+.r,.rcs .r{display:flex;justify-content:space-between;align-items:center;gap:2px 10px;font-size:14.5px;color:var(--muted)}.jobs>li.df .r{color:var(--bad);font-weight:700}
+.jobs .big{min-height:50px}
+.dif{display:flex;flex-direction:column;gap:12px;border-top:1px solid var(--line);padding-top:12px}
+
+.r .link{flex:none;white-space:nowrap}.nw{white-space:nowrap}
+
+/* 予定・今日やること・お知らせ(NRボックスと同じ部品) */
+.k{font-size:14px;font-weight:700;color:var(--muted)}
+.todo{background:var(--nowbg);border:2px solid var(--now);border-radius:16px;padding:15px;display:flex;flex-direction:column;gap:9px}.todo.done{background:var(--okbg);border-color:var(--ok)}.todo.calm{background:var(--surface);border-color:var(--line)}
+.when{font-family:var(--f-head);font-weight:900;font-size:22px;line-height:1.25}.when small{font-size:15px;font-weight:700}
+.what{font-size:17px;line-height:1.5}.what b{font-size:22px;font-family:var(--f-head)}
+.tasks{display:flex;flex-direction:column;gap:8px}.task{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:11px 12px;background:var(--surface2)}.task.warn{border:2px solid var(--bad)}
+.task b{display:block;font-family:var(--f-head);line-height:1.4}.task small{color:var(--muted);font-size:14px;display:block}
+.todaybox{border:3px solid var(--now);background:var(--nowbg);border-radius:13px;overflow:hidden}.todaybox h3{padding:9px 14px;background:var(--now);color:var(--now-fg);font-size:17px;display:flex;flex-wrap:wrap;gap:0 10px;justify-content:space-between}.todaybox h3 span{white-space:nowrap}.todaybox h3 small{font-size:15px}
+.todaybox ul{margin:0;padding:10px 14px 11px 32px;line-height:1.6}.todaybox p{padding:0 14px 11px;font-size:14.5px}
+.todaybox.next{border-color:var(--accent);background:var(--soft)}.todaybox.next h3{background:var(--accent);color:var(--accent-fg)}
+.todaybox.alert{border-color:var(--bad);background:var(--badbg)}.todaybox.alert h3{background:var(--bad);color:var(--surface)}.todaybox.alert .row{padding:0 14px 12px}
+.later{list-style:none;margin:0;padding:0}.later li{display:flex;flex-wrap:wrap;gap:2px 12px;align-items:baseline;padding:8px 0;border-top:1px solid var(--line)}.later li:first-child{border-top:0}
+
+/* カレンダー */
+.main{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:14px;align-items:start}.col{display:flex;flex-direction:column;gap:14px}
+@media (max-width:860px){.main{grid-template-columns:minmax(0,1fr)}}
+.cal .head{align-items:center}.grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.wd{font-size:13px;color:var(--muted);text-align:center}.wd.sun{color:var(--bad)}
+.cell{display:flex;flex-direction:column;gap:1px;align-items:stretch;text-align:left;min-height:74px;padding:4px 5px 5px;border:1px solid var(--line);border-radius:8px;background:var(--surface);overflow:hidden;font-size:13px;line-height:1.3;font-variant-numeric:tabular-nums}
+.cell>span{white-space:nowrap;overflow:hidden}.cell .dn{font-family:var(--f-head);font-size:15px;line-height:1.35;align-self:flex-start}
+.cell.blank{visibility:hidden}@media (max-width:400px){.cell{padding:4px 3px 5px}.cell>span{letter-spacing:-.03em}}.cell.off{background:var(--offbg);color:var(--muted)}.cell.off .dn{font-weight:500}
+.cell.ok{background:var(--okbg)}.cell.mine{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}.cell.now{background:var(--now);border-color:var(--now);color:var(--now-fg)}
+.cell.past.mine{background:var(--soft);border-color:var(--accent);color:var(--fg)}
+.cell.today .dn{background:var(--accent);color:var(--accent-fg);border-radius:10px;padding:0 7px}.cell.now.today .dn{background:var(--now-fg);color:var(--now)}
+.cell.sel{box-shadow:0 0 0 2px var(--surface),0 0 0 5px var(--fg)}
+.cell .bar{margin-top:auto;display:block;height:5px;border-radius:3px;background:color-mix(in srgb,currentColor 24%,transparent);overflow:hidden}.cell .bar u{display:block;height:100%;background:currentColor;border-radius:3px}
+.legend{display:flex;flex-wrap:wrap;gap:5px 14px;font-size:13.5px;color:var(--muted)}.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px;border:1px solid var(--line)}.legend i.now{background:var(--now)}.legend i.mine{background:var(--accent)}.legend i.ok{background:var(--okbg);border-color:var(--ok)}.legend i.off{background:var(--offbg)}
+
+/* 階マップ */
+.fmap{border:1px solid var(--line);border-radius:11px;overflow:hidden}
+.fm-h,.fm-r{display:grid;grid-template-columns:3.3em 5.6em minmax(0,1fr) 2.6em;align-items:center;gap:8px;padding:3px 10px;width:100%}
+.fm-h{background:var(--surface2);font-size:13px;color:var(--muted);font-weight:700;padding-top:7px;padding-bottom:7px}.fm-h span:last-child{text-align:right}
+.fm-r{border:0;border-top:1px solid var(--line);background:var(--surface);text-align:left;min-height:42px;font-size:15px}.fm-r.empty{min-height:26px;color:var(--muted);opacity:.7}.fm-r[aria-expanded="true"]{background:var(--soft)}
+.fm-f{font-family:var(--f-head);font-weight:900;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}.fm-e{white-space:nowrap}.fm-e u{text-decoration:none;font-size:13px;margin-right:3px}.fm-e u.on{color:var(--ok)}.fm-e u.off{color:var(--bad)}
+.fm-b{display:flex;flex-wrap:wrap;gap:2px;border-radius:6px;overflow:hidden}.fm-b i{min-width:max-content;font-style:normal;font-weight:700;font-size:13px;line-height:24px;height:24px;padding:0 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fm-b .sp0{padding:0;min-width:0}
+.fm-t{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+.fm-d{border-top:1px solid var(--line);background:var(--surface2);padding:11px 12px;display:flex;flex-direction:column;gap:10px}.fm-d>div{display:flex;flex-direction:column;gap:6px;align-items:flex-start}.fm-d .prv{width:100%;max-height:none}
+@media (max-width:560px){.fm-h,.fm-r{grid-template-columns:3.1em minmax(0,1fr) 2em}.fm-h span:nth-child(2),.fm-e,.evonly{display:none}}
+.ck{display:flex;gap:9px;align-items:center;font-weight:700;font-size:15px;min-height:44px}.ck input{width:22px;height:22px;margin:0;accent-color:var(--accent)}
+
+/* 集計・棚卸し */
+.scroll{overflow-x:auto;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
+table.rep{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}table.rep th,table.rep td{padding:8px 9px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--line)}table.rep th{font-size:13.5px;color:var(--muted);font-weight:700}
+table.rep .l{text-align:left}table.rep th:first-child,table.rep td:first-child{position:sticky;left:0;background:var(--surface);z-index:1}table.rep .vn{font-weight:700;max-width:11em;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:480px){table.rep th,table.rep td{padding:8px 6px}table.rep th:first-child,table.rep td:first-child{padding-left:2px}}table.rep td .num{font-size:20px}table.rep .tot td{border-top:2px solid var(--fg);border-bottom:0;background:var(--surface2)}table.rep .cur{background:var(--soft)}table.rep tr.cur td{background:var(--soft)}
+.dot{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:7px;vertical-align:-1px}
+.stk{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:12px;overflow:hidden}.stk li{display:grid;grid-template-columns:minmax(0,1fr) auto 5.6em;gap:4px 10px;align-items:center;padding:8px 11px;border-top:1px solid var(--line)}.stk li:first-child{border-top:0}
+.stk .hd{background:var(--surface2);font-size:13.5px;font-weight:700;color:var(--muted)}.stk .hd span:last-child{text-align:right}.stk .fl{display:block;background:var(--surface2);font-family:var(--f-head);font-weight:900;font-size:18px;padding:5px 11px}
+.stk li>span{overflow-wrap:anywhere;line-height:1.4}.stk small{display:block;color:var(--muted);font-size:13.5px}.stk b{white-space:nowrap}
+
+/* 管理者 */
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.kpis div{background:var(--surface2);border-radius:11px;padding:9px 11px}
+.kpis small{display:block;font-size:13px;color:var(--muted)}.kpis .num{font-size:25px;line-height:1.25}.kpis .num small{display:inline;font-size:14px;font-weight:700}
+@media (max-width:480px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.map{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:5px 10px;align-items:center}
+.map .f{font-family:var(--f-head);font-weight:900;text-align:right;white-space:nowrap}.map .c{font-variant-numeric:tabular-nums;font-size:14px;font-weight:700;text-align:right;white-space:nowrap}
+.map .b{display:flex;flex-wrap:wrap;gap:3px}.map .b .nt{font-size:13px;padding:1px 7px;border-radius:5px}
+.map .b .nt.wait{background:var(--surface)!important;color:var(--fg)!important;box-shadow:inset 0 0 0 2px var(--vc)}
+.iss{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.iss li{border:2px solid var(--bad);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:3px}.iss li.seen{border-color:var(--line)}.iss li.wn{border-color:var(--now)}
+.cos{list-style:none;margin:0;padding:0}.cos li{border-top:1px solid var(--line);padding:11px 0;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;justify-content:space-between}.cos li:first-child{border-top:0}
+.cos .n{display:flex;flex-direction:column;gap:2px;flex:1 1 180px}
+.duo{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:14px;align-items:start}
+.set{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.evset{display:grid;grid-template-columns:3em 5em auto 5em auto;gap:6px 8px;align-items:center;font-weight:700}.evset input[type=text]{grid-column:2/-1;font-weight:400}
+.qr{background:#fff;padding:8px;border-radius:10px;border:1px solid var(--line);width:190px}.qr svg{width:100%;height:auto;display:block}
+.login{max-width:440px;margin:0 auto;width:100%}
+.sep{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:14px}.sep::before,.sep::after{content:"";flex:1;border-top:1px solid var(--line)}
+.pick2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.pick2 button{border:2px solid var(--line);background:var(--surface);border-radius:13px;min-height:84px;padding:10px;font-weight:700;text-align:left;line-height:1.35}.pick2 button small{display:block;font-weight:400;color:var(--muted);font-size:13.5px}
+.pick2 button[aria-pressed="true"]{border-color:var(--accent);background:var(--soft)}
+details>summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center;gap:6px}details>summary::before{content:"＋";color:var(--accent);font-weight:900}details[open]>summary::before{content:"−"}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head><body>
+<header id="top"><div class="in"><svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M5 29V5h22v24" stroke="currentColor" stroke-width="2.4"/><path d="M5 13h22M5 21h22" stroke="currentColor" stroke-width="1.6" opacity=".55"/><path d="M16 5v9" stroke="#f08a3c" stroke-width="2"/><rect x="11" y="13.5" width="10" height="9" rx="1.4" fill="#f08a3c"/></svg><h1>夜間揚重 振り分け</h1><span id="role" hidden></span><div id="acct"></div></div></header>
+<nav id="tabbar" hidden aria-label="ページ"><div class="in"><div id="tabs" role="tablist"></div></div></nav>
+<main id="app" class="in"><p class="empty">読み込み中…</p></main>
+<script>
+/* ---- 夜間揚重の計算(画面から独立。試験 tests/yoju でもこのまま使う) ----
+   1回の搬入(トラック1台分) = loads/{日付_記号}。何種類の搬入材でも1つの文書にまとめる(読み書きの回数を増やさないため)
+     d:作業する夜の日付  vid,vn:搬入業者  at:到着予定(HH:MM)  car:車  made:入れた時刻
+     items:{m:{name,unit,total,memo,n}}              … 搬入材(種類ごと)と総数
+     parts:{id:{m:搬入材,f:階,p:場所,q:数,n:順}}        … 行き先
+     st:{行き先id:{k:"ok",ev,at,co:会社,by:名前} または {k:"diff",q:数,p:場所,why,memo,…}} … 揚重業者が置いた記録(ok は予定どおりの数と場所)
+     rc:{m:{q:下ろした数,at,co,by}}                    … 揚重業者の荷受け(総数の確認)
+     ack:{行き先id または rc_m:時刻} … 搬入業者が「見ました」   cack:{at,by} … 揚重業者が変更を「見ました」
+     log:[{at,by,t}] … 渡したあとの変更 */
+var YJ_MAXF=200,YJ_MAXE=12;
+var YJ_PLACES=["コア","北側","南側","東側","西側","廊下","階段前"];
+var YJ_UNITS=["枚","本","束","箱","袋","台","巻","缶","梱包","組"];
+function yjHan(s){return String(s==null?"":s).replace(/[０-９]/g,function(c){return String.fromCharCode(c.charCodeAt(0)-65248)})}
+function yjNum(v){v=parseInt(yjHan(v).replace(/[,，]/g,""),10);return isFinite(v)&&v>0?v:0}
+function yjFmt(n){return String(n).replace(/\B(?=(\d{3})+$)/g,",")}
+function yjPd(s){var a=String(s).slice(0,10).split("-").map(Number);return new Date(a[0],a[1]-1,a[2],12)}
+function yjDs(d){function p(n){return (n<10?"0":"")+n}return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate())}
+function yjAdd(s,n){var d=yjPd(s);d.setDate(d.getDate()+n);return yjDs(d)}
+/* 1日の始まり(cfg.dayStart 時。初期値6時)。夜間の作業のため、0時〜始まりの前までは前の日の夜として扱う(NRボックスと同じ) */
+function yjToday(cfg,now){var h=cfg&&cfg.dayStart!=null?cfg.dayStart:6;return yjDs(new Date((now||new Date()).getTime()-h*36e5))}
+function yjParseFloors(s,max){
+  var out=[],seen={};
+  yjHan(s).split(/[,\s、，・]+/).forEach(function(t){
+    if(!t)return;t=t.replace(/階/g,"").replace(/[〜~－ー−～]/g,"-");
+    var m=t.match(/^(\d+)(?:-(\d+))?$/);if(!m)return;
+    var a=+m[1],b=m[2]?+m[2]:a,x;if(a>b){x=a;a=b;b=x}
+    for(var f=Math.max(1,a);f<=Math.min(max||YJ_MAXF,b);f++)if(!seen[f]){seen[f]=1;out.push(f)}
+  });
+  return out.sort(function(p,q){return p-q});
+}
+function yjFmtFloors(a){
+  if(!a.length)return "なし";
+  var out=[],i=0;while(i<a.length){var j=i;while(j+1<a.length&&a[j+1]===a[j]+1)j++;out.push(j>i?a[i]+"〜"+a[j]:""+a[i]);i=j+1}
+  return out.join("、")+"階";
+}
+/* 場所・単位の一覧(改行・読点・カンマ区切りの文字、または配列) */
+function yjList(v,def){
+  var a=Array.isArray(v)?v:v==null?def:String(v).split(/[\n,、，]+/),seen={},out=[];
+  a.forEach(function(x){x=String(x).trim().slice(0,30);if(x&&!seen[x]){seen[x]=1;out.push(x)}});
+  return out;
+}
+function yjCfg(c){
+  c=c||{};
+  var o={fmin:Math.min(YJ_MAXF,yjNum(c.fmin)||1),fmax:Math.min(YJ_MAXF,yjNum(c.fmax)||62),evn:Math.min(YJ_MAXE,yjNum(c.evn)||5),dayStart:c.dayStart==null?6:Math.max(0,Math.min(12,yjNum(c.dayStart))),ev:{},ns:{},nsStr:{}};
+  if(o.fmax<o.fmin)o.fmax=o.fmin;
+  for(var e=1;e<=o.evn;e++){var r=c.ev&&c.ev[e],a=r&&r.length===2?yjNum(r[0])||o.fmin:o.fmin,b=r&&r.length===2?yjNum(r[1])||o.fmax:o.fmax;
+    o.ev[e]=[Math.max(o.fmin,Math.min(a,b)),Math.min(o.fmax,Math.max(a,b))];o.nsStr[e]=String((c.ns&&c.ns[e])||"");o.ns[e]=yjParseFloors(o.nsStr[e])}
+  var evp=[];for(e=1;e<=o.evn;e++)evp.push("EV"+e+"前");
+  o.places=yjList(c.places,YJ_PLACES);o.units=yjList(c.units,YJ_UNITS);if(!o.units.length)o.units=YJ_UNITS.slice();
+  o.allPlaces=evp.concat(o.places.filter(function(p){return evp.indexOf(p)<0}));
+  return o;
+}
+function yjStops(f,e,cfg){var r=cfg.ev[e];return !!r&&f>=r[0]&&f<=r[1]&&cfg.ns[e].indexOf(f)<0}
+function yjEvs(f,cfg){var a=[];for(var e=1;e<=cfg.evn;e++)if(yjStops(f,e,cfg))a.push(e);return a}
+function yjPlaceOrd(cfg,p){var i=cfg.allPlaces.indexOf(p);return i<0?999:i}
+
+/* 搬入材(入れた順) */
+function yjItems(l){var o=(l&&l.items)||{};return Object.keys(o).map(function(m){var x=o[m]||{};return {id:m,name:String(x.name||""),unit:String(x.unit||""),total:yjNum(x.total),memo:String(x.memo||""),n:Number(x.n)||0}}).sort(function(a,b){return a.n-b.n||(a.id<b.id?-1:1)})}
+/* 行き先。階の上から順に並べる(NRボックスの揚重業者の画面と同じ順)。m を渡すと、その搬入材の分だけ */
+function yjParts(l,m){var p=(l&&l.parts)||{},it=(l&&l.items)||{};return Object.keys(p).map(function(id){var x=p[id]||{};return {id:id,m:x.m,f:yjNum(x.f),p:String(x.p||""),q:yjNum(x.q),n:Number(x.n)||0}})
+  .filter(function(x){return x.f&&x.q&&it[x.m]&&(m===undefined||x.m===m)}).sort(function(a,b){return b.f-a.f||a.n-b.n||(a.id<b.id?-1:1)})}
+function yjSum(ps){return ps.reduce(function(a,x){return a+yjNum(x.q)},0)}
+/* のこり(まだ行き先が決まっていない数)。多く振り分けていればマイナス */
+function yjLeft(l,m){return yjNum(((l.items||{})[m]||{}).total)-yjSum(yjParts(l,m))}
+function yjLefts(l){return yjItems(l).map(function(i){i.left=yjLeft(l,i.id);return i}).filter(function(i){return i.left>0})}
+/* n か所に、できるだけ同じ数ずつ分ける */
+function yjSplit(total,n){var out=[],b=Math.floor(total/n),r=total-b*n;for(var i=0;i<n;i++)out.push(b+(i<r?1:0));return out}
+/* 貼り付けた一覧(Excel・LINE・メモ)から、搬入材と総数を読む。数が読めない行は名前だけ入れて、あとで数を入れてもらう */
+function yjParseList(txt,units){
+  var U=units.concat(["ケース","セット","式","ロール","パレット","kg","m"]).sort(function(a,b){return b.length-a.length}).map(function(x){return x.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")}).join("|"),
+    un="("+U+"|[ぁ-んァ-ヶー一-龠]{1,4})",A=new RegExp("^(.+?)[\\s:：,、…]+([\\d,]+)\\s*"+un+"?\\s*$"),B=new RegExp("^(.+?)[\\s:：,、…x×]*?([\\d,]+)\\s*"+un+"\\s*$"),C=new RegExp("^([\\d,]+)\\s*"+un+"[\\s:：,、]+(.+)$"),out=[];
+  yjHan(txt).split(/\r?\n/).forEach(function(line){
+    line=line.replace(/^[\s　・●■□◆◇*\-]+/,"").replace(/　/g," ").trim();if(!line)return;
+    if(/(品名|名称|材料名|数量|単位)/.test(line)&&!/\d/.test(line))return;/* 表の見出し */
+    var c=line.split(/\t|\s*\|\s*/).map(function(x){return x.trim()}).filter(Boolean),name="",q=0,u="",r;
+    if(c.length>1){
+      for(var i=c.length-1;i>=1;i--){r=/^([\d,]+)\s*(\D{0,6})$/.exec(c[i]);if(r){q=yjNum(r[1]);u=r[2].trim()||(c[i+1]&&!/\d/.test(c[i+1])?c[i+1]:"");name=c.slice(0,i).join(" ");break}}
+      if(!name)name=c.join(" ");
+    }else if((r=A.exec(line))||(r=B.exec(line))){name=r[1];q=yjNum(r[2]);u=r[3]||""}
+    else if((r=C.exec(line))){name=r[3];q=yjNum(r[1]);u=r[2]}
+    else name=line;
+    out.push({name:name.trim().slice(0,60),total:q,unit:u.slice(0,30)});
+  });
+  return out;
+}
+/* 到着時刻の並び順。0時〜1日の始まりの前は、その夜の遅い時刻(翌○時)として後ろに置く */
+function yjTimeKey(t,cfg){var m=/^(\d{1,2}):(\d{2})$/.exec(t||"");if(!m)return 99999;var h=+m[1];return h*60+ +m[2]+(h<cfg.dayStart?1440:0)}
+function yjFmtTime(t,cfg){var m=/^(\d{1,2}):(\d{2})$/.exec(t||"");return m?(+m[1]<cfg.dayStart?"翌":"")+(+m[1])+":"+m[2]:""}
+function yjSort(ids,loads,cfg){return ids.slice().sort(function(a,b){var x=loads[a],y=loads[b];return yjTimeKey(x.at,cfg)-yjTimeKey(y.at,cfg)||(String(x.vn)<String(y.vn)?-1:String(x.vn)>String(y.vn)?1:0)||(String(x.made)<String(y.made)?-1:1)})}
+/* 進み具合: del=搬入の回数, kinds=種類, jobs=行き先の件数(1種類を1か所に置くのが1件), done=置いた, diff=数や場所がちがう, left=行き先が決まっていない種類, rc=荷受けを確かめた種類 */
+function yjStat(ls){
+  var s={del:0,kinds:0,jobs:0,done:0,diff:0,left:0,rc:0,vids:{},vn:0};
+  ls.forEach(function(l){var st=l.st||{};s.del++;s.kinds+=Object.keys(l.items||{}).length;s.left+=yjLefts(l).length;Object.keys(l.rc||{}).forEach(function(m){if((l.items||{})[m])s.rc++});
+    if(!s.vids[l.vid]){s.vids[l.vid]=1;s.vn++}
+    yjParts(l).forEach(function(p){s.jobs++;var x=st[p.id];if(x){s.done++;if(x.k==="diff")s.diff++}})});
+  return s;
+}
+/* 階 → 場所 → 会社ごとにまとめた一覧。階は上から、場所は EV前 → 設定の順。items は搬入材ごとの1件 */
+function yjFloors(loads,ids,cfg){
+  var by={};
+  ids.forEach(function(id){var l=loads[id],st=l.st||{},it={};yjItems(l).forEach(function(i){it[i.id]=i});
+    yjParts(l).forEach(function(p){
+      var F=by[p.f]=by[p.f]||{f:p.f,total:0,done:0,diff:0,sp:{}},S=F.sp[p.p]=F.sp[p.p]||{p:p.p,total:0,done:0,g:{}},G=S.g[l.vid]=S.g[l.vid]||{vid:l.vid,l:l,ids:[],total:0,done:0,items:[]},s=st[p.id]||null;
+      [F,S,G].forEach(function(z){z.total++;if(s)z.done++});if(s&&s.k==="diff")F.diff++;
+      if(G.ids.indexOf(id)<0)G.ids.push(id);G.items.push({id:id,pid:p.id,l:l,it:it[p.m],part:p,st:s})})});
+  return Object.keys(by).map(Number).sort(function(a,b){return b-a}).map(function(f){var F=by[f];
+    F.spots=Object.keys(F.sp).sort(function(a,b){return yjPlaceOrd(cfg,a)-yjPlaceOrd(cfg,b)||(a<b?-1:1)}).map(function(p){var S=F.sp[p];
+      S.groups=Object.keys(S.g).map(function(v){var G=S.g[v];G.items.sort(function(a,b){return ids.indexOf(a.id)-ids.indexOf(b.id)||a.it.n-b.it.n});return G}).sort(function(a,b){return ids.indexOf(a.ids[0])-ids.indexOf(b.ids[0])});delete S.g;return S});
+    delete F.sp;return F});
+}
+/* 置いた数と場所。予定どおり(ok)のときは、数と場所を記録に書かず、予定から出す */
+function yjQ(s,p){return s.q===undefined||s.q===null?p.q:yjNum(s.q)}
+function yjBy(x){return [x.co,x.by].filter(function(z,i,a){return z&&a.indexOf(z)===i}).join(" ")}
+/* 荷受けの数が、いまの総数とちがうか(総数があとで変わることもあるので、数どうしを比べる) */
+function yjRcBad(l,m){var r=(l.rc||{})[m],i=(l.items||{})[m];return !!r&&!!i&&yjNum(r.q)!==yjNum(i.total)}
+/* 「足りない・多い・場所がちがう」を文にする */
+function yjRcText(l,m){var i=l.items[m],t=yjNum(i.total),g=yjNum(l.rc[m].q),u=i.unit||"";
+  return yjFmt(t)+u+"のうち、下ろしたのは "+yjFmt(g)+u+" でした("+(g<t?yjFmt(t-g)+u+" 足りません":yjFmt(g-t)+u+" 多いです")+")"}
+function yjStText(it,p,s){var u=it.unit||"",g=yjNum(s.q),a=[];
+  if(!g)a.push("置けませんでした");
+  else if(g!==p.q)a.push(yjFmt(p.q)+u+"のうち "+yjFmt(g)+u+" を置きました("+(g<p.q?yjFmt(p.q-g)+u+" 足りません":yjFmt(g-p.q)+u+" 多いです")+")");
+  if(g&&s.p&&s.p!==p.p)a.push("指定の「"+p.p+"」ではなく「"+s.p+"」に置きました");
+  if(s.why)a.push("理由: "+s.why);if(s.memo)a.push(s.memo);
+  return a.join("。")||"置きました";
+}
+/* 搬入業者・管理者に知らせること */
+function yjIssues(l){
+  var out=[],ack=l.ack||{},it={};
+  yjItems(l).forEach(function(i){it[i.id]=i;if(yjRcBad(l,i.id)){var r=l.rc[i.id],k="rc_"+i.id;out.push({key:k,m:i.id,name:i.name,at:r.at||"",by:yjBy(r),f:0,p:"荷受け",text:yjRcText(l,i.id),seen:!!ack[k]&&ack[k]>=(r.at||"")})}});
+  yjParts(l).forEach(function(p){var s=(l.st||{})[p.id];if(s&&s.k==="diff")out.push({key:p.id,m:p.m,name:it[p.m].name,at:s.at||"",by:yjBy(s),f:p.f,p:p.p,text:yjStText(it[p.m],p,s),seen:!!ack[p.id]&&ack[p.id]>=(s.at||"")})});
+  return out;
+}
+/* 渡したあとに変えた所を文にする */
+function yjChange(a,b){
+  var out=[],T=function(x){return x||"なし"},ia={},ib={},pa=a.parts||{},pb=b.parts||{};
+  yjItems(a).forEach(function(i){ia[i.id]=i});yjItems(b).forEach(function(i){ib[i.id]=i});
+  if((a.at||"")!==(b.at||""))out.push("到着 "+T(a.at)+"→"+T(b.at));
+  if((a.car||"")!==(b.car||""))out.push("車 "+T(a.car)+"→"+T(b.car));
+  Object.keys(ia).forEach(function(m){var x=ia[m],y=ib[m];
+    if(!y){out.push(x.name+" "+yjFmt(x.total)+x.unit+" を取りやめ");return}
+    if(x.name!==y.name)out.push(x.name+"→"+y.name);
+    if(x.total!==y.total||x.unit!==y.unit)out.push(y.name+" 総数 "+yjFmt(x.total)+x.unit+"→"+yjFmt(y.total)+y.unit);
+    if(x.memo!==y.memo)out.push(y.name+" 注意「"+T(y.memo)+"」")});
+  Object.keys(ib).forEach(function(m){if(!ia[m])out.push(ib[m].name+" "+yjFmt(ib[m].total)+ib[m].unit+" を追加")});
+  yjParts(a).forEach(function(p){var q=pb[p.id],i=ib[p.m];if(!i)return;var w=i.name+" "+p.f+"階 "+p.p;
+    if(!q)out.push(w+" "+yjFmt(p.q)+i.unit+" を取りやめ");else if(yjNum(q.q)!==p.q)out.push(w+" "+yjFmt(p.q)+i.unit+"→"+yjFmt(yjNum(q.q))+i.unit)});
+  yjParts(b).forEach(function(p){if(!pa[p.id]&&ia[p.m])out.push(ib[p.m].name+" "+p.f+"階 "+p.p+" "+yjFmt(p.q)+ib[p.m].unit+" を追加")});
+  return out;
+}
+function yjJoin(a){return a.length>8?a.slice(0,8).join("・")+"・ほか"+(a.length-8)+"件":a.join("・")}
+/* LINEなどに貼れる文字の揚重表 */
+function yjText(loads,ids,cfg,title){
+  var out=["【夜間揚重】"+title,"","■荷受け"],s=yjSort(ids,loads,cfg);
+  s.forEach(function(id){var l=loads[id];out.push((yjFmtTime(l.at,cfg)||"時間未定")+" "+l.vn+(l.car?" "+l.car:""));yjItems(l).forEach(function(i){out.push("  "+i.name+" "+yjFmt(i.total)+i.unit+(i.memo?"(注意: "+i.memo+")":""))})});
+  yjFloors(loads,s,cfg).forEach(function(F){out.push("","■"+F.f+"階");F.spots.forEach(function(S){S.groups.forEach(function(G){out.push("["+S.p+"] "+G.l.vn);G.items.forEach(function(x){out.push("  "+(x.st?"✓ ":"")+x.it.name+" "+yjFmt(x.part.q)+x.it.unit)})})})});
+  var lf=[];s.forEach(function(id){yjLefts(loads[id]).forEach(function(i){lf.push("  "+loads[id].vn+" "+i.name+" "+yjFmt(i.left)+i.unit)})});
+  if(lf.length)out=out.concat(["","■行き先が決まっていない"],lf);
+  return out.join("\n");
+}
+/* ---- 締め・集計・棚卸し ----
+   2晩前までの夜は1晩ずつ締め、次の2つにまとめる(古い搬入を何度も読み直さずに、回数と在庫を出すため)
+     rolls/{年-月}: {d:{日付:{v:{業者:回数など}, c:{揚重業者:件数}}}}   rolls/last: {d:最後に締めた夜, v:書いた時刻(ほかの端末が読み直す目印)}
+     stock/{業者}: {f:{階:{品目:{n:名前,u:単位,q:数,p:場所,d:最後に揚重した夜,cd:最後に数えた日}}}, to:ここまで足した夜, last:最後の棚卸し, df:そのときの差の件数, logs:[…],
+                    h:{日付:"車,種類,件,置いた件"} … 業者の画面のカレンダー用,  nw:{記号:{d,n,f,p,t,at}} … 業者がまだ見ていない「ちがい」}
+     old/{日付}_{業者}: {d,vid,l:{搬入:中身}} … 締めた夜の細かい記録(本番だけ)。見るときだけ、IDを指定して読む */
+var YJ_STMAX=1500;
+function yjOne(k,v){var o={};o[k]=v;return o}
+function yjKey(s){var h=5381,g=52711;for(var i=0;i<s.length;i++){var c=s.charCodeAt(i);h=((h*33)^c)>>>0;g=(g*31+c)>>>0}return "k"+h.toString(36)+g.toString(36)}
+function yjItKey(n,u){return yjKey(n+"|"+(u||""))}
+/* 場所の名前をまとめる(同じ名前は1つに。4つまで) */
+function yjPl(a,b){var o=[];((a||"")+"・"+(b||"")).split("・").forEach(function(x){if(x&&o.indexOf(x)<0)o.push(x)});return o.slice(0,4).join("・")}
+/* 1晩分の搬入から、業者ごとの 揚重の回数(n。1回=トラック1台分の搬入を1つでも置いた)・種類・件数 と、揚重業者ごとの件数、置いた材料(stock)を出す */
+function yjRoll(ls){
+  var v={},c={},s={};
+  ls.forEach(function(l){
+    var it={},st=l.st||{},got=false,kinds={},V=v[l.vid]=v[l.vid]||{nm:l.vn||"",n:0,car:0,k:0,j:0,dn:0,df:0,sh:0};V.car++;
+    yjItems(l).forEach(function(i){it[i.id]=i;if(yjRcBad(l,i.id)&&yjNum(l.rc[i.id].q)<i.total)V.sh++});
+    yjParts(l).forEach(function(p){V.j++;var x=st[p.id],q;if(!x)return;V.dn++;if(x.k==="diff")V.df++;q=yjQ(x,p);
+      if(q){got=true;kinds[p.m]=1;var i=it[p.m],S=s[l.vid]=s[l.vid]||{},F=S[p.f]=S[p.f]||{},k=yjItKey(i.name,i.unit),z=F[k]=F[k]||{n:i.name,u:i.unit,q:0,p:""};z.q+=q;z.p=yjPl(z.p,x.p||p.p)}
+      if(x.co){var C=c[x.co]=c[x.co]||{dn:0,v:{}};C.dn++;C.v[l.vid]=1}});
+    if(got)V.n++;V.k+=Object.keys(kinds).length});
+  return {v:v,c:c,stock:s};
+}
+/* 在庫 {階:{品目:{n,u,q,p}}} を足し合わせる(元は変えない) */
+function yjStockAdd(a,b){
+  var o=JSON.parse(JSON.stringify(a||{}));
+  Object.keys(b||{}).forEach(function(f){var F=o[f]=o[f]||{};Object.keys(b[f]).forEach(function(k){var y=b[f][k],x=F[k];if(!x)F[k]={n:y.n,u:y.u,q:Number(y.q)||0,p:y.p||""};else{x.q=(Number(x.q)||0)+(Number(y.q)||0);x.p=yjPl(x.p,y.p)}})});
+  return o;
+}
+/* b から a を引いた差(同じなら null) */
+function yjStockSub(b,a){
+  var o={},n=0;[[b,1],[a,-1]].forEach(function(z){Object.keys(z[0]||{}).forEach(function(f){Object.keys(z[0][f]).forEach(function(k){var x=z[0][f][k],F=o[f]=o[f]||{},y=F[k]=F[k]||{n:x.n,u:x.u,p:x.p||"",q:0};y.q+=z[1]*(Number(x.q)||0)})})});
+  Object.keys(o).forEach(function(f){Object.keys(o[f]).forEach(function(k){if(o[f][k].q)n++;else delete o[f][k]});if(!Object.keys(o[f]).length)delete o[f]});
+  return n?o:null;
+}
+function yjStockList(f){var o=[];Object.keys(f||{}).forEach(function(k){Object.keys(f[k]).forEach(function(i){var x=f[k][i];if((Number(x.q)||0)>0)o.push({f:Number(k),k:i,n:x.n,u:x.u||"",q:Number(x.q),p:x.p||""})})});return o.sort(function(a,b){return b.f-a.f||(a.n<b.n?-1:a.n>b.n?1:0)})}
+/* 在庫の文書に add を足すときの書きかえ。0になった品目は消す(数えて0にした品目は、数えた日 cd を40日だけ残す)。
+   late=true は、締めた夜をあとから直したとき。その夜よりあとに数えた品目は、数えた数のほうが正しいので変えない */
+function yjStockPut(doc,add,d,late){
+  doc=doc||{};var f={},base=doc.f||{},all=[];
+  Object.keys(add||{}).forEach(function(fl){Object.keys(add[fl]).forEach(function(k){
+    var y=add[fl][k],x=(base[fl]||{})[k],was=x?Number(x.q)||0:0,q=was+(Number(y.q)||0),e;
+    if(late&&x&&x.cd&&x.cd>=d)return;
+    var put=function(v){(f[fl]=f[fl]||{})[k]=v};
+    if(!q||(late&&was>=0&&q<0)){if(x)put(x.cd?{n:x.n,u:x.u||"",p:x.p||"",q:0,d:x.d||d,cd:x.cd}:{$op:"del"});return}
+    e={n:y.n,u:y.u||"",p:yjPl(x&&x.p,y.p),q:q,d:x&&x.d>d?x.d:d};if(x&&x.cd)e.cd=x.cd;put(e)})});
+  /* 品目が増えすぎたら、古いものから外す(1つの文書に入る量に限りがあるため) */
+  Object.keys(base).forEach(function(fl){Object.keys(base[fl]).forEach(function(k){var x=base[fl][k];if((f[fl]||{})[k])return;if(!Number(x.q)&&(!x.cd||x.cd<yjAdd(d,-40)))(f[fl]=f[fl]||{})[k]={$op:"del"};else all.push([fl,k,x.d||""])})});
+  var n=all.length;Object.keys(f).forEach(function(fl){Object.keys(f[fl]).forEach(function(k){if(!f[fl][k].$op)n++})});
+  if(n>YJ_STMAX)all.sort(function(a,b){return a[2]<b[2]?-1:1}).slice(0,n-YJ_STMAX).forEach(function(z){(f[z[0]]=f[z[0]]||{})[z[1]]={$op:"del"}});
+  return {f:f,to:doc.to&&doc.to>d?doc.to:d};
+}
+/* 業者のカレンダー用の1晩分。新しいほうから130晩だけ残す */
+function yjHist(h,d,x){var o={},k=Object.keys(h||{}).filter(function(z){return z!==d}).sort();o[d]=x?[x.car,x.k,x.j,x.dn].join(","):{$op:"del"};k.slice(0,Math.max(0,k.length-129)).forEach(function(z){o[z]={$op:"del"}});return o}
+/* 業者がまだ見ていない「ちがい」を、締めたあとも業者の画面に残す。30日たったら消す */
+function yjNews(nw,ls,d){var o={};Object.keys(nw||{}).forEach(function(k){if((nw[k].d||"")<yjAdd(d,-30))o[k]={$op:"del"}});
+  Object.keys(ls).forEach(function(id){yjIssues(ls[id]).forEach(function(x){if(!x.seen)o[id+"_"+x.key]={d:ls[id].d,n:x.name,f:x.f,p:x.p,t:x.text,at:x.at}})});return o}
+/* 1晩を締めるときの書きかえ [[文書,変える所(nullなら消す)],…]。もう締めてあれば null。ls={搬入:中身}
+   docs は "rolls/last" と "stock/業者" のいまの中身。old=true(本番)では、細かい記録を old に移して、いつも読む入れ物から消す */
+function yjSettle(d,ls,docs,old,now){
+  if(((docs["rolls/last"]||{}).d||"")>=d)return null;
+  var ids=Object.keys(ls),r=yjRoll(ids.map(function(i){return ls[i]})),w=[["rolls/"+d.slice(0,7),{d:yjOne(d,{v:r.v,c:r.c})}],["rolls/last",{d:d,v:now||0}]];
+  Object.keys(r.v).forEach(function(v){
+    var s=docs["stock/"+v]||{},p=yjStockPut(s,r.stock[v],d),my={};ids.forEach(function(i){if(ls[i].vid===v)my[i]=ls[i]});
+    p.h=yjHist(s.h,d,r.v[v]);p.nw=yjNews(s.nw,my,d);w.push(["stock/"+v,p]);
+    if(r.v[v].n)w.push(["vendors/"+v,{up:d}]);
+    if(old)w.push(["old/"+d+"_"+v,{d:d,vid:v,l:my}])});
+  if(old)ids.forEach(function(i){w.push(["loads/"+i,null])});
+  return w;
+}
+/* 締めた夜を管理者が直したとき: 前(a)と後(b)の差だけ、回数と在庫を直す */
+function yjResettle(d,a,b,docs,now){
+  var x=yjRoll(a),r=yjRoll(b),w=[["rolls/"+d.slice(0,7),{d:yjOne(d,b.length?{v:r.v,c:r.c}:{$op:"del"})}],["rolls/last",{v:now||0}]],vs={};
+  [x.v,r.v].forEach(function(o){Object.keys(o).forEach(function(v){vs[v]=1})});
+  Object.keys(vs).forEach(function(v){var s=docs["stock/"+v]||{},p=yjStockPut(s,yjStockSub(r.stock[v],x.stock[v]),d,true);p.h=yjHist(s.h,d,r.v[v]);w.push(["stock/"+v,p])});
+  return w;
+}
+/* 棚卸し: list=[{f,k,n,u,p,a:アプリの数,b:実際の数}]。まだ締めていない夜の分は在庫の文書に入っていないので、「差」を足して合わせる */
+function yjCount(doc,list,d,by,at){
+  doc=doc||{};var f={},base=doc.f||{};
+  list.forEach(function(x){var y=(base[x.f]||{})[x.k],q=(y?Number(y.q)||0:0)+x.b-x.a;(f[x.f]=f[x.f]||{})[x.k]={n:x.n,u:x.u||"",p:x.p||"",q:q,d:(y&&y.d)||d,cd:d}});
+  var it=list.map(function(x){return {f:x.f,n:x.n,u:x.u||"",a:x.a,b:x.b}});
+  return {f:f,last:d,df:it.filter(function(x){return x.a!==x.b}).length,logs:(doc.logs||[]).slice(-11).concat([{d:d,at:at,by:by,it:it.slice(0,200)}])};
+}
+/* 月ごと: rolls {日付:{v,c}} を業者ごとにまとめる。nt=揚重した夜の数 */
+function yjMonth(rolls,m){
+  var by={},cr={};
+  Object.keys(rolls).sort().forEach(function(d){if(d.slice(0,7)!==m)return;var r=rolls[d];
+    Object.keys(r.v||{}).forEach(function(id){var x=r.v[id],V=by[id]=by[id]||{nm:"",n:0,nt:0,car:0,k:0,j:0,dn:0,df:0,sh:0};if(x.nm)V.nm=x.nm;["n","car","k","j","dn","df","sh"].forEach(function(a){V[a]+=Number(x[a])||0});if(x.n)V.nt++});
+    Object.keys(r.c||{}).forEach(function(co){var x=r.c[co],C=cr[co]=cr[co]||{dn:0,nt:0,v:{}};C.dn+=Number(x.dn)||0;C.nt++;Object.keys(x.v||{}).forEach(function(i){C.v[i]=1})})});
+  return {by:by,cr:cr};
+}
+function yjMonthsBack(m,n){var y=+m.slice(0,4),mo=+m.slice(5,7),o=[];for(var i=n-1;i>=0;i--)o.push(yjDs(new Date(y,mo-1-i,1,12)).slice(0,7));return o}
+function yjCsv(rows){return "\ufeff"+rows.map(function(r){return r.map(function(c){c=String(c==null?"":c);return /[",\n]/.test(c)?'"'+c.replace(/"/g,'""')+'"':c}).join(",")}).join("\r\n")}
+</script>
+<script>
+(function(){
+var KEY="yoju-demo-v2",PREF="yoju-ui2",DRAFT="yoju-draft2",SEEN="yoju-seen2",OLD=["yoju-demo-v1","yoju-draft","yoju-seen","yoju-ui"];
+var WD=["日","月","火","水","木","金","土"];
+var COLORS=["var(--c0)","var(--c1)","var(--c2)","var(--c3)","var(--c4)","var(--c5)","var(--c6)","var(--c7)","var(--c8)","var(--c9)","var(--c10)","var(--c11)"];
+/* 色の上に会社名を書くときの文字の色(明るい色には黒、暗い色には白) */
+var VTEXT=["#fff","#13222b","#13222b","#fff","#13222b","#fff","#fff","#fff","#fff","#13222b","#fff","#13222b"];
+var WHY=["数が足りない","場所がふさがっていた","こわれていた","その他"],RNAME={vendor:"搬入業者",crew:"揚重業者",admin:"管理者"};
+/* mode: local=この端末だけ(お試し版) / db=みんなで共有(本番)。admin は 管理者。お試し版は全部の画面を見られるように管理者として動く */
+var ENV={mode:"local",uid:"local",email:"",name:"",admin:true,db:null};
+var D={config:{},vendors:{},people:{},blocked:{},loads:{},nights:{},rolls:{},stock:{}};
+/* あとから読んだ、締めた夜の記録。FETCHED={日付_会社:{ok,p:読み込みの約束}}, OLDL={搬入:1} */
+var FETCHED={},OLDL={};
+var LOADED={},CFG=yjCfg({}),app=document.getElementById("app");
+var ui={as:"admin",simple:null,vid:null,d:null,t0:null,tabs:{admin:"home",vendor:"plan",crew:"floor"},month:null,rm:null,stv:null,mapMode:"s",mapVen:"",mapOnly:true,mo:null,open:null,ev:1,ed:null,dif:null,xo:{},confirm:"",msg:"",kind:"",reg:{role:"",join:false},anchor:null,top:false};
+/* タブ(NRボックスと同じ考え方)。s=簡単表示, d=詳しい表示 */
+var TABS={admin:{s:[["home","今日やること"],["cal","カレンダー"],["vin","業者入力"],["rep","集計・棚卸し"],["set","設定"]],d:[["cal","カレンダー"],["map","階マップ"],["vin","業者入力"],["rep","集計・棚卸し"],["mem","登録"],["set","設定"]]},
+  vendor:{s:[["plan","予定"],["vin","入力"],["news","お知らせ"]],d:[["cal","カレンダー"],["vin","業者入力"]]},
+  crew:{s:[["rc","荷受け"],["floor","階に置く"]],d:[["cal","搬入予定"],["rc","荷受け"],["floor","階ごと"],["ven","業者ごと"]]}};
+var KEEPUI=["as","simple","vid","ev","tabs","mapMode","mapOnly"];
+
+function clone(x){return JSON.parse(JSON.stringify(x))}
+function one(k,v){var o={};o[k]=v;return o}
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+function store(k,v){try{if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+function load(k){try{return JSON.parse(localStorage.getItem(k)||"null")}catch(e){return null}}
+function nowIso(){return new Date().toISOString()}
+var RN=0;function rid(){RN=(RN+1)%1296;return Date.now().toString(36)+(RN<36?"0":"")+RN.toString(36)+Math.floor(Math.random()*1296).toString(36)}
+function today(){return yjToday(CFG)}
+function p2(n){return (n<10?"0":"")+n}
+function fmtD(s){var d=yjPd(s);return (d.getMonth()+1)+"/"+d.getDate()+"("+WD[d.getDay()]+")"}
+function fmtLong(s){var d=yjPd(s);return (d.getMonth()+1)+"月"+d.getDate()+"日("+WD[d.getDay()]+")"}
+function night(d){var t=today();return d===t?"今夜":d===yjAdd(t,1)?"明日の夜":d===yjAdd(t,-1)?"昨日の夜":""}
+function fmtAt(iso){var d=iso?new Date(iso):null;if(!d||isNaN(d))return "";var hm=d.getHours()+":"+p2(d.getMinutes());return Date.now()-d.getTime()<18*36e5?hm:(d.getMonth()+1)+"/"+d.getDate()+" "+hm}
+function qty(n,u){return yjFmt(n)+esc(u||"")}
+function say(m,k){ui.msg=m;ui.kind=k||"ok"}
+
+/* ---- 保存(NRボックスと同じしくみ) ----
+   文書まるごとではなく、変わった項目だけを送る(patch)。同じ搬入を搬入業者と揚重業者が同時に触っても、別の項目なら消し合わない */
+var PEND={n:0,since:0},NET={quota:false};
+function isObj(x){return !!x&&typeof x==="object"&&!Array.isArray(x)}
+function mergeDeep(t,p){
+  t=isObj(t)?t:{};
+  Object.keys(p).forEach(function(k){var v=p[k];
+    if(isObj(v)&&v.$op){if(v.$op==="del")delete t[k]}
+    else if(isObj(v))t[k]=mergeDeep(t[k],v);else t[k]=v});
+  return t;
+}
+/* 変わった所だけを取り出す。deep 段より下は、1件をまるごと入れ替える */
+function diff(a,b,deep){
+  var p={},n=0;a=isObj(a)?a:{};
+  Object.keys(b).forEach(function(k){if(deep&&isObj(a[k])&&isObj(b[k])){var d=diff(a[k],b[k],deep-1);if(d){p[k]=d;n++}}else if(JSON.stringify(a[k])!==JSON.stringify(b[k])){p[k]=b[k];n++}});
+  Object.keys(a).forEach(function(k){if(!(k in b)){p[k]={$op:"del"};n++}});
+  return n?p:null;
+}
+function send(pr){
+  PEND.n++;if(!PEND.since)PEND.since=Date.now();
+  setTimeout(function(){if(PEND.n)render()},4000);
+  return pr.then(function(){return true},function(e){var c=(e&&e.code)||"error";if(c!=="brake")say(c==="permission-denied"?"保存できませんでした。この操作をする権限がありません。管理者に連絡してください。":"保存できませんでした("+c+")。通信を確かめて、もう一度押してください。","bad");return false})
+    .then(function(ok){PEND.n--;if(!PEND.n)PEND.since=0;render();return ok});
+}
+/* 書き込みを止める仕組み(NRボックスと同じ)。サーバーの1日の上限は NRボックスのアプリと共有しているので、不具合などで1台の端末が書き続けても、
+   みんなの分を使い切らないようにする。1分に60回(管理者300回)、1日(17時から)に3,000単位(管理者6,000単位)まで。1単位は1KB */
+var METER="yoju-meter",BRAKE={on:"",win:[]};
+function qDay(){return new Date(Date.now()-8*36e5).toISOString().slice(0,10)}/* 日本時間の17時で変わる日 */
+function bytesOf(o){try{return unescape(encodeURIComponent(JSON.stringify(o===undefined?null:o))).length}catch(e){return 1024}}
+function allow(u){
+  if(ENV.mode!=="db")return true;
+  var m=load(METER),now=Date.now(),lm=ENV.admin?300:60,ld=ENV.admin?6000:3000;if(!m||m.d!==qDay())m={d:qDay(),n:0,u:0};
+  BRAKE.win=BRAKE.win.filter(function(t){return now-t<60000});
+  if(!BRAKE.on)BRAKE.on=BRAKE.win.length>=lm?"1分に"+lm+"回をこえた":m.u>=ld?"今日の書き込みが"+ld+"単位をこえた":"";
+  if(BRAKE.on){setTimeout(render,0);return false}
+  BRAKE.win.push(now);m.n++;m.u+=u;store(METER,m);return true;
+}
+/* 1回の書き込みが何単位か。置いた記録(st・rc・cack)は小さい別の文書に書くので、少なく数える */
+function unitsOf(c,id,p){if(c==="loads"&&p&&Object.keys(p).every(function(k){return k==="st"||k==="rc"||k==="cack"}))return 3;return Math.max(1,Math.ceil((bytesOf((D[c]||{})[id])+bytesOf(p))/1024))}
+function persist(){if(ENV.mode==="local"&&!SETTLE.hold)store(KEY,D)}
+function put(c,id,o){if(!allow(unitsOf(c,id,o)))return Promise.resolve(false);D[c][id]=o;if(ENV.mode==="local"){persist();return Promise.resolve(true)}return send(ENV.db.doc(c+"/"+id).set(o))}
+function remove(c,id){if(!allow(unitsOf(c,id)))return Promise.resolve(false);delete D[c][id];if(ENV.mode==="local"){persist();return Promise.resolve(true)}return send(ENV.db.doc(c+"/"+id).delete())}
+function patch(c,id,p){if(!allow(unitsOf(c,id,p)))return Promise.resolve(false);D[c][id]=mergeDeep(clone(D[c][id]||{}),p);if(ENV.mode==="local"){persist();return Promise.resolve(true)}return send(ENV.db.doc(c+"/"+id).patch(p))}
+function docOf(p){var a=p.split("/");return D[a[0]][a[1]]}
+/* 読んでから書く保存(締め・棚卸し)。fn(いまの中身) が [[文書,変える所(nullなら消す)],…] を返す。変えないときは null */
+function txn(paths,fn){
+  if(ENV.mode==="local"){var g={};paths.forEach(function(p){g[p]=docOf(p)});var w=fn(g);if(w){w.forEach(function(x){var a=x[0].split("/");if(x[1]===null)delete D[a[0]][a[1]];else D[a[0]][a[1]]=mergeDeep(clone(D[a[0]][a[1]]||{}),x[1])});persist()}return Promise.resolve(!!w)}
+  if(!allow(20))return Promise.reject({code:"brake"});
+  return ENV.db.tx(paths,fn);
+}
+/* 搬入の文書の書きかえ(p=null で消す, whole=新しく入れる)。締めた夜を管理者が直したときは、その夜の回数と在庫も直す */
+function setLoad(id,p,whole){
+  var d=(D.loads[id]||p||{}).d;
+  if(!d||d>lastDay()||!ENV.admin)return p===null?remove("loads",id):whole?put("loads",id,p):patch("loads",id,p);
+  if(ENV.mode==="local")return fixOld(id,p,whole,d);
+  /* その夜の全部の会社の分を読んでから直す(読んでいない会社の回数を消さないように) */
+  return send(rollDoc(d.slice(0,7)).then(function(){var r=rollOf(d);return r?fetchOld(d,Object.keys(r.v||{})):null}).then(function(){return fixOld(id,p,whole,d)}));
+}
+function fixOld(id,p,whole,d){
+  var a=clone(loadsOf(loadIds(d))),b,vs={},v=(D.loads[id]||p||{}).vid,w;if(!v)return Promise.resolve(false);
+  if(p===null){delete D.loads[id];delete OLDL[id]}else{D.loads[id]=whole?p:mergeDeep(clone(D.loads[id]),p);OLDL[id]=1}
+  b=loadsOf(loadIds(d));a.concat(b).forEach(function(l){vs["stock/"+l.vid]=1});
+  /* 本番では、締めた夜の中身は 会社ごとの文書(old)にある */
+  w=ENV.mode==="local"?["loads/"+id,p]:["old/"+d+"_"+v,{d:d,vid:v,l:one(id,p===null?{$op:"del"}:clone(D.loads[id]))}];
+  return txn(Object.keys(vs),function(g){return [w].concat(yjResettle(d,a,b,g,Date.now()))});
+}
+function putCfg(o){D.config=o;CFG=yjCfg(o);if(ENV.mode==="local")persist();else send(ENV.db.doc("config/main").set(o))}
+
+var soonT=0;function soon(){if(!soonT)soonT=setTimeout(function(){soonT=0;render()},40)}
+
+/* ---- 人と会社 ---- */
+function person(){return D.people[ENV.uid]||null}
+function role(){return ENV.admin?ui.as:(person()||{}).role||""}
+function vendorIds(){return Object.keys(D.vendors).sort(function(a,b){return vname(a)<vname(b)?-1:vname(a)>vname(b)?1:0})}
+function vname(id){return (D.vendors[id]||{}).name||"名称未設定"}
+/* 2晩前までは締めた夜。搬入業者と揚重業者は見るだけ(管理者は直せる。回数と在庫も一緒に直る) */
+function closed(d){return d<yjAdd(today(),-1)}
+function locked(d){return closed(d)&&!ENV.admin}
+function lastDay(){return (D.rolls.last||{}).d||""}
+function rollOf(d){var m=D.rolls[d.slice(0,7)];return (m&&m.d&&m.d[d])||null}
+function tabKeys(){var t=TABS[role()];return t?t[ui.simple?"s":"d"]:[]}
+function tabNow(){var l=tabKeys(),k=ui.tabs[role()];return l.some(function(x){return x[0]===k})?k:role()==="crew"?"floor":(l[0]||[""])[0]}
+function goTab(k){ui.tabs[role()]=k;ui.top=true}
+function vidNow(){if(!ENV.admin)return (person()||{}).vid||"";return D.vendors[ui.vid]?ui.vid:(vendorIds()[0]||"")}
+function who(){
+  if(ENV.mode==="local")return ui.as==="vendor"?vname(vidNow()):ui.as==="admin"?"管理者":"";
+  if(ENV.admin)return ui.as==="admin"?ENV.name:"管理者が代わりに入力"+(ENV.name?" "+ENV.name:"");
+  var p=person()||{};return [p.company,p.name].filter(Boolean).join(" ")||ENV.email;
+}
+/* 揚重業者の記録に付ける {会社, 名前} */
+function stamp(){var c=coNow(),p=person()||{};return {at:nowIso(),co:c,by:ENV.mode==="local"?"":ENV.admin?ENV.name||ENV.email:p.name||ENV.email}}
+/* 会社の色は登録した順に決める(あとから会社が増えても、前からいる会社の色が変わらないように) */
+function vix(id){var i=Object.keys(D.vendors).sort(function(a,b){var x=D.vendors[a].at||"",y=D.vendors[b].at||"";return x<y?-1:x>y?1:a<b?-1:1}).indexOf(id);return (i<0?0:i)%COLORS.length}
+function chip(l,cls,add){var i=vix(l.vid);return '<span class="nt'+(cls?' '+cls:'')+'" style="--vc:'+COLORS[i]+';background:'+COLORS[i]+';color:'+VTEXT[i]+'">'+esc(l.vn||vname(l.vid))+(add||'')+'</span>'}
+function tel(vid){var t=String((D.vendors[vid]||{}).tel||"").trim();return t?'<a href="tel:'+esc(t.replace(/[^\d+]/g,""))+'">'+esc(t)+'</a>':''}
+function loadIds(d,vid){return yjSort(Object.keys(D.loads).filter(function(id){var l=D.loads[id];return l&&l.items&&l.d===d&&(!vid||l.vid===vid)}),D.loads,CFG)}
+function loadsOf(ids){return ids.map(function(id){return D.loads[id]})}
+
+/* ---- 部品 ---- */
+function dchips(list,pick){
+  var l=list.slice();if(l.indexOf(ui.d)<0)l.push(ui.d);l=l.filter(function(x,i){return l.indexOf(x)===i}).sort();
+  return '<div class="dchips" role="group" aria-label="夜の日付">'+l.map(function(d){var n=night(d);return '<button type="button" id="xt-'+d+'" data-act="date" data-d="'+d+'" aria-pressed="'+(d===ui.d)+'">'+(n?'<span>'+n+'</span>':'')+'<small>'+fmtD(d)+'</small></button>'}).join("")
+    +(pick?'<label>ほかの日<input type="date" id="dpick" data-f="date" value="" aria-label="ほかの日を選ぶ"></label>':'')+'</div>';
+}
+function nightTitle(){var n=night(ui.d);return (n?n+" ":"")+fmtLong(ui.d)+(n?"":"の夜")}
+function stepper(id,v,attr,lab){return '<span class="stepper"><button type="button" class="stp" data-step="-1" aria-label="'+esc(lab)+'を1減らす">−</button><input type="number" inputmode="numeric" id="'+id+'" min="0" value="'+v+'" '+attr+' aria-label="'+esc(lab)+'"><button type="button" class="stp" data-step="1" aria-label="'+esc(lab)+'を1増やす">＋</button></span>'}
+/* 総数を行き先の階ごとに切り分けた帯 */
+function bar(parts,total,unit,st){
+  var sum=yjSum(parts),left=total-sum,by=[],h;
+  parts.forEach(function(p){var s=(st||{})[p.id],k=s?(s.k==="diff"?"df":"ok"):"",z=by[by.length-1];if(z&&z.f===p.f&&z.k===k)z.q+=yjNum(p.q);else by.push({f:p.f,q:yjNum(p.q),k:k})});
+  if(!total&&!sum)return "";
+  h='<div class="ab" role="img" aria-label="総数 '+yjFmt(total)+esc(unit)+'のうち '+yjFmt(sum)+esc(unit)+'を振り分け">';
+  by.forEach(function(x){h+='<i class="'+x.k+'" style="flex:'+x.q+' 1 0"><span>'+x.f+'階</span></i>'});
+  if(left>0)h+='<i class="left" style="flex:'+left+' 1 0"><span>のこり</span></i>';
+  return h+'</div>';
+}
+function placeChips(cur,own,act,first){
+  var a=CFG.allPlaces.slice(),used={};
+  Object.keys(D.loads).forEach(function(id){var l=D.loads[id];if(role()==="vendor"&&l.vid!==vidNow())return;Object.keys(l.parts||{}).forEach(function(k){var p=l.parts[k].p;if(p&&a.indexOf(p)<0)used[p]=1})});
+  a=a.concat(Object.keys(used).slice(0,6));if(first)a=a.filter(function(p){return p!==first});
+  return '<div class="pch" role="group" aria-label="場所">'+(first?'<button type="button" data-act="'+act+'" data-p="'+esc(first)+'" aria-pressed="'+(!own&&cur===first)+'">指定どおり('+esc(first)+')</button>':'')
+    +a.map(function(p){return '<button type="button" data-act="'+act+'" data-p="'+esc(p)+'" aria-pressed="'+(!own&&cur===p)+'">'+esc(p)+'</button>'}).join("")
+    +'<button type="button" data-act="'+act+'" data-own="1" aria-pressed="'+!!own+'">自分で書く</button></div>';
+}
+/* 管理者からの案内(その夜の全員に見える) */
+function nightBox(){var n=D.nights[ui.d]||{};return n.memo?'<section class="panel nb"><h3>管理者からの案内</h3><p style="white-space:pre-line">'+esc(n.memo)+'</p></section>':""}
+
+/* ==== カレンダー(全員) ==== NRボックスと同じ月の表。日を押すと、その夜の中身が横(スマホでは下)に出る */
+function nightSum(d,vid){
+  var ids=loadIds(d,vid),r,v;if(ids.length){r=yjStat(loadsOf(ids));return {n:r.del,k:r.kinds,j:r.jobs,dn:r.done}}
+  if(vid&&role()==="vendor"){r=histOf(vid)[d];if(!r)return null;r=r.split(",").map(Number);return {n:r[0],k:r[1],j:r[2],dn:r[3]}}
+  r=rollOf(d);if(!r)return null;v={n:0,k:0,j:0,dn:0};Object.keys(r.v||{}).forEach(function(i){if(vid&&i!==vid)return;var x=r.v[i];v.n+=x.car||0;v.k+=x.k||0;v.j+=x.j||0;v.dn+=x.dn||0});return v.n?v:null;
+}
+function histOf(v){return (D.stock[v]||{}).h||{}}
+function calGrid(){
+  var own=role()==="vendor",vid=own?vidNow():"",t=today(),mo=ui.month||ui.d.slice(0,7);if(!own)needRolls([mo]);
+  var y=+mo.slice(0,4),m=+mo.slice(5,7),first=new Date(y,m-1,1,12).getDay(),n=new Date(y,m,0).getDate(),h,i;
+  h='<section class="panel cal"><div class="head"><h2>'+y+'年'+m+'月</h2><div class="row"><button class="btn sm" data-act="mon" data-k="-1">‹ 前月</button><button class="btn sm" data-act="mon" data-k="0">今日</button><button class="btn sm" data-act="mon" data-k="1">翌月 ›</button></div></div><div class="grid">'+WD.map(function(w,x){return '<div class="wd'+(x===0?' sun':'')+'">'+w+'</div>'}).join("");
+  for(i=0;i<first;i++)h+='<div class="cell blank"></div>';
+  for(i=1;i<=n;i++){var d=mo+"-"+p2(i),s=nightSum(d,vid),c="cell"+(!s?" off":d===t?" now":own?" mine":" ok")+(d<t?" past":"")+(d===ui.d?" sel":"")+(d===t?" today":"");
+    h+='<button type="button" id="xc-'+d+'" class="'+c+'" data-act="cday" data-d="'+d+'" aria-pressed="'+(d===ui.d)+'" aria-label="'+m+'月'+i+'日 '+(s?'搬入 車'+s.n+'台 '+s.k+'種類 置いた '+s.dn+'/'+s.j+'件':'搬入なし')+'"><b class="dn">'+i+'</b>'+(s?'<span>車'+s.n+'</span><span>'+s.k+'種</span><i class="bar"><u style="width:'+(s.j?Math.round(s.dn/s.j*100):0)+'%"></u></i>':'')+'</button>'}
+  return h+'</div><div class="legend"><span><i class="now"></i>今夜の搬入</span><span><i class="'+(own?'mine':'ok')+'"></i>'+(own?'自社の搬入':'搬入のある夜')+'</span><span><i class="off"></i>搬入なし</span><span>数は、車の台数と搬入材の種類。下の線は、置き終わった割合</span></div></section>';
+}
+/* 今夜と明日の夜のお知らせ(NRボックスの「本日は搬出日です」と同じ箱) */
+function dayNotice(d,now){
+  var own=role()==="vendor",ids=loadIds(d,own?vidNow():""),s;if(!ids.length)return "";s=yjStat(loadsOf(ids));
+  return '<div class="todaybox'+(now?'':' next')+'"><h3><span>'+(now?'🔔 今夜は揚重があります':'📅 明日の夜は揚重があります')+'</span><small>'+fmtD(d)+'・'+(own?'':s.vn+'社・')+'車'+s.del+'台</small></h3><ul>'+ids.map(function(id){var l=D.loads[id],ps=yjParts(l),F={},fl,dn=ps.filter(function(p){return (l.st||{})[p.id]}).length;ps.forEach(function(p){F[p.f]=1});fl=Object.keys(F).map(Number).sort(function(a,b){return a-b});
+    return '<li>'+(esc(yjFmtTime(l.at,CFG))||'時間未定')+' '+(own?'':'<b>'+esc(l.vn)+'</b> ')+'<b>'+yjItems(l).length+'種類</b> → '+(fl.length?'<b>'+yjFmtFloors(fl).split("、").map(function(x,i,a){return '<span class="nw">'+x+(i<a.length-1?'、':'')+'</span>'}).join("")+'</b>':'<b class="nowt">行き先がまだです</b>')+(now&&dn?' <span class="pill ok">置いた '+dn+'/'+ps.length+'</span>':'')+'</li>'}).join("")+'</ul></div>';
+}
+function notices(){var t=today(),r=role(),h="";
+  if(r==="vendor")h+=vIssues(vidNow());
+  else if(r==="admin"){var n=0,o=[];Object.keys(D.loads).forEach(function(id){var l=D.loads[id];if(l.items&&l.d>=yjAdd(t,-1))yjIssues(l).forEach(function(x){if(!x.seen){n++;o.push('<li>'+fmtD(l.d)+' <b>'+esc(l.vn)+' '+esc(x.name)+(x.f?' '+x.f+'階':'')+'</b>: '+esc(x.text)+'</li>')}})});
+    if(n)h+='<div class="todaybox alert"><h3><span>⚠ 数や場所のちがい</span><small>'+n+'件</small></h3><ul>'+o.slice(0,5).join("")+'</ul>'+(n>5?'<p>ほか'+(n-5)+'件</p>':'')+'</div>'}
+  return h+dayNotice(t,true)+dayNotice(yjAdd(t,1),false)}
+/* 締めたあとの夜: 細かい記録を読むまで、または残っていないときは、回数だけを出す */
+function rollView(d){
+  var r=rollOf(d),v=r?Object.keys(r.v||{}):[];
+  if(ENV.mode==="db"&&!v.every(function(i){return gotOld(d,i)})){need(d);return '<section class="panel"><p class="empty">読み込み中…</p></section>'}if(!v.length)return '<section class="panel"><p class="empty">この夜の搬入は、入っていません。</p></section>';
+  return '<section class="panel"><p class="hint">細かい記録は残っていません。回数だけが残っています。</p><ul class="cos">'+v.map(function(i){var x=r.v[i];return '<li><span>'+chip({vid:i,vn:D.vendors[i]?"":x.nm})+'</span><span>揚重 <b>'+x.n+'回</b>・'+x.k+'種類・置いた '+x.dn+'/'+x.j+'件</span></li>'}).join("")+'</ul></section>';
+}
+
+/* ==== 搬入業者 ==== 予定(カレンダー)・入力・お知らせ */
+function vPick(vid){var ids=vendorIds();return ENV.admin&&ui.as==="admin"&&ids.length>1?'<label class="pickv"><span>業者</span><select id="vsel" data-f="vid">'+ids.map(function(id){return '<option value="'+esc(id)+'"'+(id===vid?' selected':'')+'>'+esc(vname(id))+'</option>'}).join("")+'</select></label>':''}
+function vView(){
+  var vid=vidNow(),k=tabNow();if(ENV.admin)needStock();
+  if(!vid)return '<section class="panel"><p class="empty">搬入業者がまだいません。管理者の画面の「登録」で足してください。</p></section>';
+  return k==="vin"?vInput(vid):k==="news"?vNews(vid):k==="cal"?'<div class="main" id="mn"><div class="col">'+notices()+calGrid()+'</div><div class="col">'+vNight(vid)+'</div></div>'+vStock(vid)+vNews(vid)+vMe(vid):vPlan(vid);
+}
+function vMe(vid){return ENV.mode==="db"&&!ENV.admin?vProfile(vid):''}
+/* カレンダーで選んだ夜の、自社の搬入 */
+function vNight(vid){
+  var my=loadIds(ui.d,vid),t=today();
+  return '<div class="head"><h2>'+nightTitle()+'</h2>'+(ui.d>=t||ENV.admin?'<button class="btn sm" data-act="goin" data-d="'+ui.d+'">この夜に入れる</button>':'')+'</div>'+nightBox()+(my.length?my.map(function(id){return delCard(id,locked(ui.d))}).join(""):'<section class="panel"><p class="empty">'+(histOf(vid)[ui.d]&&ENV.mode==="db"&&!gotOld(ui.d,vid)?'読み込み中…':'この夜の自社の搬入はありません。')+'</p></section>');
+}
+/* 簡単表示の「予定」: 次の搬入を大きく1つ出す */
+function vPlan(vid){
+  var t=today(),h=vIssues(vid),mine=Object.keys(D.loads).map(function(id){return D.loads[id]}).filter(function(l){return l.vid===vid&&l.items&&l.d>=t}),ds=mine.map(function(l){return l.d}).filter(function(d,i,a){return a.indexOf(d)===i}).sort(),d0=ds[0],ids,s,l,nb;
+  if(d0){ids=loadIds(d0,vid);s=yjStat(loadsOf(ids));l=D.loads[ids[0]];
+    h+='<div class="todo'+(s.jobs&&s.done===s.jobs&&!s.left?' done':'')+'"><div class="k">'+(d0===t?'今夜の搬入':'次の搬入')+'</div><div class="when">'+esc(fmtLong(d0))+' <small>'+(esc(yjFmtTime(l.at,CFG))||'時間未定')+(l.car?' '+esc(l.car):'')+(ids.length>1?' ほか'+(ids.length-1)+'台':'')+'</small></div><p class="what"><b>'+s.kinds+'</b>種類を <b>'+s.jobs+'</b>か所へ'+(s.done?'。置き終わり <b class="okt">'+s.done+'</b>か所':'')+'</p>'
+      +(s.left?'<p class="nowt"><b>'+s.left+'種類に、行き先が決まっていない数があります。</b></p><button class="big primary" data-act="edit" data-id="'+esc(ids.filter(function(i){return yjLefts(D.loads[i]).length})[0])+'">行き先を決める</button>':s.jobs&&s.done===s.jobs?'<p class="okt"><b>ぜんぶ置き終わりました。</b></p>':'')+'</div>'}
+  else h+='<div class="todo calm"><div class="k">次の搬入</div><p class="what">まだ入っていません。</p><button class="big primary" data-act="goin" data-d="'+t+'">搬入材を入れる</button></div>';
+  nb=ui.d;ui.d=d0||t;h+=nightBox();ui.d=nb;
+  if(d0)h+=ids.map(function(id){return delCard(id,false)}).join("");
+  if(ds.length>1)h+='<section class="panel"><h3>その後の予定</h3><ul class="later">'+ds.slice(1).map(function(d){var x=yjStat(loadsOf(loadIds(d,vid)));return '<li><b>'+fmtD(d)+'</b><span>車'+x.del+'台・'+x.kinds+'種類・'+x.jobs+'か所</span>'+(x.left?'<b class="nowt">行き先がまだの種類 '+x.left+'</b>':'')+'<button class="link sm" data-act="goin" data-k="see" data-d="'+d+'" style="margin-left:auto">見る</button></li>'}).join("")+'</ul></section>';
+  return h+vStock(vid)+vMe(vid);
+}
+/* 自社の材料が、いま何階に置いてあるか */
+function vStock(vid){var l=yjStockList(stockOf(vid)),on=!!ui.xo.stock,F={},n;if(!l.length)return "";l.forEach(function(x){F[x.f]=1});n=Object.keys(F).length;
+  return '<section class="panel"><button type="button" class="link" style="text-align:left" data-act="xo" data-k="stock" data-on="'+(on?1:0)+'" aria-expanded="'+on+'">自社の材料の棚卸し('+n+'つの階に置いてあります) '+(on?'▲':'▼')+'</button>'+(on?'<p class="hint">揚重した数から出しています。数えた数を入れて「棚卸しを記録」を押すと、実際の数に合わせます。</p>'+stkForm(vid):'')+'</section>'}
+/* 揚重業者からの「ちがい」。まだ締めていない夜は搬入の記録から、締めた夜は在庫の文書(nw)から出す */
+function newsList(vid){
+  var o=[],x=D.stock[vid]||{},to=x.to||"",nw=x.nw||{};
+  Object.keys(D.loads).forEach(function(id){var l=D.loads[id];if(l.vid===vid&&l.items&&l.d>to)yjIssues(l).forEach(function(z){o.push({id:id,key:z.key,d:l.d,name:z.name,f:z.f,p:z.p,text:z.text,at:z.at,seen:z.seen})})});
+  Object.keys(nw).forEach(function(k){var z=nw[k];o.push({id:"",key:k,d:z.d,name:z.n,f:z.f,p:z.p,text:z.t,at:z.at,seen:false})});
+  return o.sort(function(a,b){return a.at<b.at?1:-1});
+}
+function newsCount(vid){return newsList(vid).filter(function(x){return !x.seen}).length}
+function vNews(vid){
+  var t=today(),o=newsList(vid).map(function(x){return {x:x,at:x.at}}),h="";
+  Object.keys(D.nights).forEach(function(d){var n=D.nights[d];if(d>=yjAdd(t,-7)&&n.memo)o.push({n:n,d:d,at:n.at||d+"T00:00:00Z"})});
+  o.sort(function(a,b){return a.at<b.at?1:-1});
+  if(!o.length)return ui.simple?'<section class="panel"><p class="empty">お知らせはありません。</p></section>':"";
+  if(!ui.simple)h='<h2>お知らせ</h2>';
+  o.slice(0,20).forEach(function(z){var x=z.x;h+=z.n?'<section class="panel nb"><div class="k">管理者からの案内 '+fmtD(z.d)+'の夜</div><p style="white-space:pre-line">'+esc(z.n.memo)+'</p></section>'
+    :'<section class="panel" id="xw-'+yjKey(x.id+x.key)+'"'+(x.seen?' style="opacity:.75"':'')+'><div class="k">揚重業者からの連絡 '+fmtD(x.d)+'の夜 '+esc(fmtAt(x.at))+'</div><p><b>'+esc(x.name)+(x.f?' '+x.f+'階 '+esc(x.p):' 荷受け')+'</b><br>'+esc(x.text)+'</p>'+(x.seen?'<p class="hint">見ました</p>':'<button class="big primary" data-act="ack" data-id="'+esc(x.id)+'" data-k="'+esc(x.key)+'">見ました</button>')+'</section>'});
+  return h+'<p class="hint">「見ました」を押すと、管理者に伝わります。</p>';
+}
+function vInput(vid){
+  /* 入力の途中なら、その会社の入力に戻る(管理者が別の会社の画面を見ていても、入れ先が変わらないように) */
+  if(ui.ed){if(ENV.admin&&D.vendors[ui.ed.vid])ui.vid=ui.ed.vid;return vEdit()}
+  recent(vid);
+  var t=today(),h=vPick(vid),nights=[t,yjAdd(t,1),yjAdd(t,2),yjAdd(t,3)];
+  Object.keys(D.loads).forEach(function(id){var l=D.loads[id];if(l.vid===vid&&l.d>t)nights.push(l.d)});
+  h+=dchips(nights,true)+nightBox();
+  var my=loadIds(ui.d,vid),s=yjStat(loadsOf(my)),past=ui.d<t&&!ENV.admin;
+  h+='<div class="head"><h2>'+nightTitle()+'</h2>'+(my.length?'<span class="muted">'+s.kinds+'種類・置き終わり <b class="'+(s.jobs&&s.done===s.jobs?'okt':'')+'">'+s.done+'/'+s.jobs+'件</b></span>':'')+'</div>';
+  if(!my.length)h+='<section class="panel"><p>'+(past?'この夜の搬入はありません。':'この夜の搬入材は、まだ入っていません。')+'</p>'+(past?'':'<p class="hint">搬入材は何種類でも入れられます。総数を入れて、どの階のどこにいくつ置くかを決めると、揚重業者の画面に出ます。</p>')+'</section>';
+  my.forEach(function(id){h+=delCard(id,past)});
+  if(!past){h+='<button class="big primary" data-act="new">＋ '+(my.length?'別の車の搬入材を入れる':'搬入材を入れる')+'</button>';
+    var tp=Object.keys(D.loads).filter(function(id){return D.loads[id].vid===vid&&D.loads[id].items}).sort(function(a,b){return D.loads[a].d+D.loads[a].made<D.loads[b].d+D.loads[b].made?1:-1}).slice(0,5);
+    if(tp.length)h+='<section class="panel"><h3>前と同じ内容から入れる</h3><p class="hint">搬入材も行き先も写します。ちがう所だけなおせます。</p><div class="pch">'+tp.map(function(id){var i=yjItems(D.loads[id]);return '<button type="button" data-act="copy" data-id="'+esc(id)+'">'+fmtD(D.loads[id].d)+' '+esc(i.length?i[0].name:"")+(i.length>1?' ほか'+(i.length-1)+'種類':'')+'</button>'}).join("")+'</div></section>'}
+  return h;
+}
+function vIssues(vid){
+  return newsList(vid).filter(function(x){return !x.seen}).slice(0,6).map(function(x){
+    return '<div class="note bad" id="xw-'+yjKey(x.id+x.key)+'"><span><b>'+esc(x.name)+(x.f?' '+x.f+'階 '+esc(x.p):' 荷受け')+'</b><br>'+esc(x.text)+'<br><small>揚重業者から '+esc(fmtD(x.d))+'の夜 '+esc(fmtAt(x.at))+'</small></span><button class="btn" data-act="ack" data-id="'+esc(x.id)+'" data-k="'+esc(x.key)+'">見ました</button></div>'}).join("");
+}
+function stCell(s){return !s?'<span class="muted">まだ</span>':s.k==="diff"?'<b class="badt">ちがう</b>':'<b class="okt">✓ '+esc(fmtAt(s.at))+'</b>'}
+/* 1種類の行。押すと行き先が開く。act=true は揚重業者(置いた・ちがうを押せる) */
+function kindRow(id,l,it,few,act){
+  var ps=yjParts(l,it.id),st=l.st||{},left=yjLeft(l,it.id),n=ps.filter(function(p){return st[p.id]}).length,df=ps.some(function(p){return st[p.id]&&st[p.id].k==="diff"})||yjRcBad(l,it.id),k=id+"/"+it.id,on=ui.xo[k]===undefined?few:ui.xo[k],u=it.unit,r=(l.rc||{})[it.id],h;
+  h='<li class="kd" id="xk-'+esc(id)+'-'+esc(it.id)+'"><button type="button" class="kd-h" data-act="xo" data-k="'+esc(k)+'" data-on="'+(on?1:0)+'" aria-expanded="'+on+'"><b class="nm">'+esc(it.name)+'</b><span class="num">'+yjFmt(it.total)+'<small>'+esc(u)+'</small></span><span class="kd-s">'+(df?'<b class="badt">ちがいあり</b>・':'')+'置いた '+n+'/'+ps.length+(left>0?'・<b class="nowt">のこり '+qty(left,u)+'</b>':'')+'</span></button>'+bar(ps,it.total,u,st);
+  if(on){
+    if(it.memo)h+='<p class="mm">注意: '+esc(it.memo)+'</p>';
+    if(left>0)h+='<div class="note"><span>あと <b>'+qty(left,u)+'</b> の行き先が決まっていません。</span></div>';
+    h+='<ul class="dst">'+ps.map(function(p){var s=st[p.id],kk=' data-id="'+esc(id)+'" data-pid="'+esc(p.id)+'"',nm=it.name+" "+p.f+"階 "+p.p;
+      return '<li id="xp-'+esc(id)+'-'+esc(p.id)+'"><span class="f">'+p.f+'階</span><span class="p">'+esc(p.p)+'</span><span class="q">'+qty(p.q,u)+'</span><span class="s">'+(!act?stCell(s):s?'<button class="link" data-act="undo"'+kk+' aria-label="'+esc(nm)+'を取り消す">'+(s.k==="diff"?'<span class="badt">ちがう</span>':'<span class="okt">✓ 置いた</span>')+'</button>':'<button class="btn sm primary" data-act="ok"'+kk+' aria-label="'+esc(nm)+'に置いた">置いた</button>')+'</span>'
+        +(s&&s.k==="diff"?'<span class="x badt">'+esc(yjStText(it,p,s))+'</span>':'')+(act&&!s?(isDif(id,p.id)?'<div class="x">'+difBox(it,p)+'</div>':'<span class="x" style="text-align:right"><button class="link sm" data-act="dif"'+kk+'>数・場所がちがう</button></span>'):'')+'</li>'}).join("")+'</ul>';
+    if(r)h+='<p class="hint">荷受けの数 '+(yjRcBad(l,it.id)?'<b class="badt">'+esc(yjRcText(l,it.id))+'</b>':'<b class="okt">✓ '+esc(fmtAt(r.at))+'</b>')+'</p>';
+  }
+  return h+'</li>';
+}
+function delHead(l){return '<div class="dl-h"><span class="tm">'+(esc(yjFmtTime(l.at,CFG))||'時間未定')+'</span>'+(l.car?'<span>'+esc(l.car)+'</span>':'')}
+function delCard(id,past){
+  var l=D.loads[id],its=yjItems(l),few=its.length<=2,touched=Object.keys(l.rc||{}).length>0||Object.keys(l.st||{}).length>0,h,lg=l.log||[];
+  h='<article class="mat" id="xd-'+esc(id)+'">'+delHead(l)+'<b style="margin-left:auto">'+its.length+'種類</b></div><ul class="kds">'+its.map(function(i){return kindRow(id,l,i,few,false)}).join("")+'</ul>';
+  if(lg.length){var z=lg[lg.length-1],ok=l.cack&&l.cack.at>=z.at;h+='<p class="hint">渡したあとの変更('+esc(fmtAt(z.at))+'): '+esc(z.t)+' — '+(ok?'<b class="okt">揚重業者が見ました</b>':'揚重業者はまだ見ていません')+'</p>'}
+  if(!past||ENV.admin)h+='<div class="row"><button class="btn" data-act="edit" data-id="'+esc(id)+'">なおす・種類を足す</button>'+(touched?'':'<button class="btn danger" data-act="del" data-id="'+esc(id)+'">'+(ui.confirm==="del-"+id?'もう一度押すと、'+its.length+'種類とも消えます':'けす')+'</button>')+'</div>';
+  return h+'</article>';
+}
+function vProfile(vid){
+  var v=D.vendors[vid]||{};
+  return '<section class="panel"><h3>'+esc(v.name||"")+'</h3><label class="lbl">夜に連絡がつく電話番号<small>揚重業者と管理者の画面に出ます。</small><input type="tel" id="vtel" data-f="vtel" value="'+esc(v.tel||"")+'" autocomplete="tel"></label>'
+    +(v.code?'<p class="hint">同じ会社の人は、登録のときに参加コード <b>'+esc(v.code)+'</b> を入れると、同じ画面を使えます。</p>':'')+'</section>';
+}
+
+/* ---- 搬入業者: 入力。1回の搬入に何種類でも入れ、行き先ごとに全部の種類の数をまとめて入れる ---- */
+function blank(n){n=n||{};return {m:rid(),name:n.name||"",unit:n.unit||CFG.units[0],total:n.total?String(n.total):"",memo:n.memo||""}}
+function newDraft(d){var b=blank();return {id:null,vid:vidNow(),d:d,at:"",car:"",items:[b],parts:[],open:b.m,go:{},paste:null,add:{f1:"",f2:"",p:CFG.allPlaces[0]||"",own:false,q:{},ev:{}}}}
+function draftFrom(id,copyTo){
+  var l=D.loads[id],e=newDraft(copyTo||l.d),map={};e.vid=l.vid;e.id=copyTo?null:id;e.at=l.at||"";e.car=l.car||"";
+  e.items=yjItems(l).map(function(i){var b=blank(i);if(!copyTo)b.m=i.id;map[i.id]=b.m;return b});
+  e.parts=yjParts(l).map(function(p){return {id:copyTo?rid():p.id,m:map[p.m],f:p.f,p:p.p,q:p.q}});e.open=e.items.length===1?e.items[0].m:"";return e;
+}
+function keepDraft(){store(DRAFT,ui.ed?{vid:ui.ed.vid,ed:ui.ed}:null)}
+function edParts(e,m){return e.parts.filter(function(p){return p.m===m})}
+function edLeft(e,it){return yjNum(it.total)-yjSum(edParts(e,it.m))}
+function edUsed(e){return e.items.filter(function(i){return i.name.trim()||yjNum(i.total)||edParts(e,i.m).length})}
+function addFloors(){var a=ui.ed.add,x=yjNum(a.f1),y=yjNum(a.f2),o=[];if(!x&&y)x=y;if(!x)return o;if(!y)y=x;if(x>y){var z=x;x=y;y=z}
+  if(x<CFG.fmin||y>CFG.fmax)return null;for(var f=y;f>=x;f--)o.push(f);return o}
+function unitSel(it){var u=it.unit;return '<select id="iu-'+it.m+'" data-i="unit" data-m="'+it.m+'" aria-label="単位" style="width:auto">'+(CFG.units.indexOf(u)<0&&u?[u]:[]).concat(CFG.units).map(function(x){return '<option'+(x===u?' selected':'')+'>'+esc(x)+'</option>'}).join("")+'</select>'}
+function leftText(e,it){var t=yjNum(it.total),l=edLeft(e,it);return !t?'<span class="nowt">総数を入れてください</span>':l>0?'<span class="nowt">のこり '+qty(l,it.unit)+'</span>':l<0?'<span class="badt">'+qty(-l,it.unit)+' 多く振り分けています</span>':'<span class="okt">ぜんぶ振り分けました</span>'}
+function vEdit(){
+  var e=ui.ed,a=e.add,old=e.id?D.loads[e.id]:null,st=(old&&old.st)||{},rc=(old&&old.rc)||{},used=edUsed(e),h,vid=e.vid;
+  h='<div class="row"><button class="btn" data-act="back">‹ もどる</button><h2>'+(e.id?'搬入をなおす':'搬入材を入れる')+'</h2></div><p class="muted">'+esc(vname(vid))+'・'+fmtLong(e.d)+'の夜に搬入</p>';
+  /* 1 種類と総数 */
+  h+='<section class="panel stepn"><div class="head"><h3>何を、全部でいくつ搬入しますか</h3>'+(used.length>1?'<b>'+used.length+'種類</b>':'')+'</div><ul class="its">'+e.items.map(function(it){
+    var on=e.open===it.m,lock=edParts(e,it.m).some(function(p){return st[p.id]})||!!rc[it.m];
+    if(!on)return '<li class="itc" id="xi-'+it.m+'"><button type="button" data-act="itopen" data-m="'+it.m+'"><b class="nm">'+(esc(it.name)||'<span class="muted">名前がまだです</span>')+'</b><span class="num">'+(yjNum(it.total)?yjFmt(yjNum(it.total))+'<small>'+esc(it.unit)+'</small>':'')+'</span><span class="kd-s">'+leftText(e,it)+(it.memo?'・注意あり':'')+'</span></button></li>';
+    return '<li class="ito" id="xi-'+it.m+'"><label class="lbl">搬入材の名前<input type="text" id="in-'+it.m+'" data-i="name" data-m="'+it.m+'" maxlength="60" value="'+esc(it.name)+'" placeholder="例: 石膏ボード 12.5mm 3×6" autocomplete="off" enterkeyhint="next"></label>'
+      +'<div class="lbl"><label for="it-'+it.m+'">総数</label><div class="qline"><input type="number" inputmode="numeric" id="it-'+it.m+'" data-i="total" data-m="'+it.m+'" min="0" value="'+esc(it.total)+'" placeholder="0">'+unitSel(it)+'<span style="font-size:15px">'+(yjNum(it.total)&&edParts(e,it.m).length?leftText(e,it):'')+'</span></div></div>'
+      +'<label class="lbl">注意 <small>なくてもよい</small><input type="text" id="im-'+it.m+'" data-i="memo" data-m="'+it.m+'" maxlength="100" value="'+esc(it.memo)+'" placeholder="例: 平置きでお願いします"></label>'
+      +(!lock&&(e.items.length>1||it.name||it.total)?'<div><button type="button" class="btn sm danger" data-act="itdel" data-m="'+it.m+'">'+(ui.confirm==="it-"+it.m?'もう一度押すと消えます':'この種類をけす')+'</button></div>':'')+'</li>'}).join("")+'</ul>'
+    +'<div class="row"><button class="btn primary" data-act="itadd">＋ 種類を足す</button>'+(e.paste===null?'<button class="btn" data-act="paste">一覧を貼り付ける</button>':'')+'</div>';
+  if(e.paste!==null){var pr=yjParseList(e.paste,CFG.units);
+    h+='<div class="addbox"><label class="lbl">搬入材の一覧を貼り付ける<small>1行に1種類。ExcelやLINEからそのまま貼れます。例: 石膏ボード 12.5mm 800枚</small><textarea id="e-paste" data-e="paste" rows="6">'+esc(e.paste)+'</textarea></label>'
+      +(pr.length?'<ul class="prv">'+pr.map(function(x){return '<li><span>'+esc(x.name)+'</span><b>'+(x.total?qty(x.total,x.unit||CFG.units[0]):'<span class="nowt">数なし</span>')+'</b></li>'}).join("")+'</ul>':'')
+      +'<div class="two"><button class="big primary" data-act="pasteok"'+(pr.length?'':' disabled')+'>'+(pr.length?pr.length+'種類を足す':'種類を足す')+'</button><button class="big" data-act="pasteoff">やめる</button></div></div>'}
+  var nm={},rec=[];e.items.forEach(function(i){nm[i.name.trim()]=1});
+  Object.keys(D.loads).filter(function(id){return D.loads[id].vid===vid}).sort().reverse().forEach(function(id){yjItems(D.loads[id]).forEach(function(i){if(!nm[i.name]){nm[i.name]=1;rec.push(i)}})});
+  if(rec.length&&e.paste===null)h+='<div class="lbl"><span>前に入れた搬入材から足す</span><div class="pch">'+rec.slice(0,8).map(function(i){return '<button type="button" data-act="itrec" data-n="'+esc(i.name)+'" data-u="'+esc(i.unit)+'" data-k="'+esc(i.memo)+'">'+esc(i.name)+'</button>'}).join("")+'</div></div>';
+  h+='</section>';
+  /* 2 行き先: 階と場所を1回選び、種類ごとに数を入れる */
+  var ready=used.filter(function(i){return yjNum(i.total)}),todo=ready.filter(function(i){return edLeft(e,i)>0}),fl=addFloors(),n=fl?fl.length:0,noev=(fl||[]).filter(function(f){return !yjEvs(f,CFG).length}),cnt=0,pl2=a.p.trim();
+  h+='<section class="panel stepn"><h3>どの階の、どこに、いくつ置きますか</h3>';
+  if(!ready.length)h+='<p class="hint">先に、搬入材の名前と総数を入れてください。</p>';
+  else if(!todo.length)h+='<p class="okt"><b>'+(ready.length>1?ready.length+'種類とも、':'')+'ぜんぶ振り分けました。</b></p>';
+  else{
+    h+='<div class="addbox"><div class="lbl"><span>1. 階</span><div class="frange"><input type="number" inputmode="numeric" id="a-f1" data-a="f1" min="'+CFG.fmin+'" max="'+CFG.fmax+'" value="'+esc(a.f1)+'" aria-label="階(はじめ)" style="width:4.6em"><span>階 〜</span><span style="display:flex;align-items:center;gap:8px"><input type="number" inputmode="numeric" id="a-f2" data-a="f2" min="'+CFG.fmin+'" max="'+CFG.fmax+'" value="'+esc(a.f2)+'" aria-label="階(おわり)" style="width:4.6em">階</span></div><small class="hint">1つの階だけなら、左だけ入れます。</small></div>'
+      +'<div class="lbl"><span>2. 場所</span>'+placeChips(a.p,a.own,"aplace")+(a.own?'<input type="text" id="a-p" data-a="p" maxlength="30" value="'+esc(a.p)+'" placeholder="例: X3-Y5 柱の横" aria-label="置く場所">':'')+'</div>'
+      +'<div class="lbl"><span>3. '+(n>1?'1つの階に置く数':'置く数')+'</span><ul class="aq">'+todo.map(function(i){var l=edLeft(e,i),q=yjNum(a.q[i.m]);if(q||a.ev[i.m])cnt+=n;
+        return '<li id="xq-'+i.m+'"><span class="nm">'+esc(i.name||"名前がまだです")+'<small>のこり '+qty(l,i.unit)+'</small></span><input type="number" inputmode="numeric" id="aq-'+i.m+'" data-aq="'+i.m+'" min="0" value="'+esc(a.q[i.m]||"")+'" placeholder="0" aria-label="'+esc(i.name)+'の数"><span>'+esc(i.unit)+'</span><button type="button" class="btn sm" data-act="even" data-m="'+i.m+'" aria-pressed="'+!!a.ev[i.m]+'"'+(n&&l>=n?'':' disabled')+'>'+(n>1?'等分':'ぜんぶ')+'</button></li>'}).join("")+'</ul></div>';
+    if(fl===null)h+='<p class="badt">階は '+CFG.fmin+'〜'+CFG.fmax+'階で入れてください。</p>';
+    if(noev.length)h+='<p class="badt">'+esc(yjFmtFloors(noev.slice().reverse()))+'に停まるエレベーターがありません。</p>';
+    h+='<button class="big'+(cnt&&pl2?' primary':'')+'" data-act="rowadd"'+(cnt&&pl2?'':' disabled')+'>＋ '+(cnt?(n>1?n+'つの階に ':'')+(cnt/n)+'種類を足す':'行き先を足す')+'</button>';
+    if(n&&pl2)h+='<button class="btn" data-act="roweven">のこりを '+(todo.length>1?todo.length+'種類とも ':'')+(n>1?n+'つの階に等分して足す':'ぜんぶここに置く')+'</button>';
+    h+='</div>'}
+  /* 決めた行き先: 階と場所ごとにまとめる */
+  var G={},ks=[],nmOf={};e.items.forEach(function(i){nmOf[i.m]=i});e.parts.forEach(function(p){var k=p.f+"|"+p.p;if(!G[k]){G[k]=[];ks.push(k)}G[k].push(p)});
+  ks.sort(function(x,y){return G[y][0].f-G[x][0].f||yjPlaceOrd(CFG,G[x][0].p)-yjPlaceOrd(CFG,G[y][0].p)||(x<y?-1:1)});
+  if(ks.length){var small=e.parts.length<=6;
+    h+='<h3>決めた行き先</h3><ul class="sgs">'+ks.map(function(k){var ps=G[k],f=ps[0].f,p=ps[0].p,on=e.go[k]===undefined?small:e.go[k],lk=ps.some(function(x){return st[x.id]});
+      ps.sort(function(x,y){return e.items.indexOf(nmOf[x.m])-e.items.indexOf(nmOf[y.m])});
+      return '<li id="xe-'+yjKey(k)+'"><button type="button" class="sg-h" data-act="sgopen" data-k="'+esc(k)+'" data-on="'+(on?1:0)+'" aria-expanded="'+on+'"><span class="f">'+f+'階</span><b>'+esc(p)+'</b><span class="muted">'+ps.length+'種類</span></button>'
+        +(on?'<ul class="ed-rows">'+ps.map(function(x){var i=nmOf[x.m]||{},s=st[x.id];
+          return s?'<li class="lock" id="xl-'+esc(x.id)+'"><span class="p">'+esc(i.name)+'</span><b style="text-align:right">'+qty(yjNum(x.q),i.unit)+'</b><b class="okt">✓</b></li>'
+           :'<li id="xl-'+esc(x.id)+'"><span class="p">'+esc(i.name)+'</span><span class="qu"><input type="number" inputmode="numeric" id="q-'+esc(x.id)+'" data-q="'+esc(x.id)+'" min="0" value="'+esc(x.q)+'" aria-label="'+f+'階 '+esc(p)+' '+esc(i.name)+'の数">'+esc(i.unit)+'</span><button type="button" class="btn sm danger" data-act="rowdel" data-id="'+esc(x.id)+'" aria-label="'+f+'階 '+esc(p)+' '+esc(i.name)+'をけす">けす</button></li>'}).join("")+'</ul>'+(ps.length>1&&!lk?'<div class="row"><button type="button" class="btn sm danger" data-act="sgdel" data-k="'+esc(k)+'">'+(ui.confirm==="sg-"+k?'もう一度押すと消えます':'この場所をぜんぶけす')+'</button></div>':''):'')+'</li>'}).join("")+'</ul>'
+      +(Object.keys(st).length?'<p class="hint">✓ は揚重業者が置き終わった所です。変えられません。</p>':'')}
+  h+='</section>';
+  /* 3 到着 */
+  h+='<section class="panel stepn"><h3>到着の予定 <small class="hint">なくてもよい</small></h3><div class="set"><label class="lbl">時間<input type="time" id="e-at" data-e="at" value="'+esc(e.at)+'"></label><label class="lbl">車<input type="text" id="e-car" data-e="car" maxlength="30" value="'+esc(e.car)+'" placeholder="例: 4tユニック"></label></div></section>';
+  /* 下に残る帯 */
+  var over=used.filter(function(i){return edLeft(e,i)<0}),noname=used.filter(function(i){return !i.name.trim()}),notot=used.filter(function(i){return !yjNum(i.total)}),left=used.filter(function(i){return edLeft(e,i)>0}),bad=over[0]||noname[0]||notot[0],msg;
+  msg=!used.length?'<span class="muted">搬入材を入れてください</span>':over.length?'<span class="badt">'+esc(over[0].name)+' が総数より '+qty(-edLeft(e,over[0]),over[0].unit)+' 多く振り分けられています</span>':noname.length?'<span class="nowt">名前がまだの搬入材があります</span>':notot.length?'<span class="nowt">'+esc(notot[0].name)+' の総数がまだです</span>'
+    :left.length?'<span class="nowt">'+(used.length>1?used.length+'種類のうち '+left.length+'種類に、':'')+'行き先が決まっていない数があります</span>':'<span class="okt">'+(used.length>1?used.length+'種類とも、':'')+'ぜんぶ振り分けました</span>';
+  h+='<div class="foot"><div class="left">'+msg+'</div>'+(ui.confirm==="save"&&left.length?'<p class="hint">'+left.slice(0,3).map(function(i){return esc(i.name)+' あと '+qty(edLeft(e,i),i.unit)}).join("、")+(left.length>3?' ほか':'')+'</p>':'')
+    +'<button class="big primary" data-act="save"'+(used.length&&!bad?'':' disabled')+'>'+(ui.confirm==="save"&&left.length?'このまま揚重業者に渡す':e.id?'なおした内容を渡す':(used.length>1?used.length+'種類を ':'')+'揚重業者に渡す')+'</button></div>';
+  return h;
+}
+function addRows(all){
+  var e=ui.ed,a=e.add,p=a.p.trim().slice(0,30),st=((D.loads[e.id]||{}).st)||{},fl=addFloors();if(!fl||!fl.length||!p)return;
+  edUsed(e).forEach(function(it){var left=edLeft(e,it),q=yjNum(a.q[it.m]),qs=[];if(left<=0)return;
+    if(all||a.ev[it.m])qs=yjSplit(left,fl.length);else if(q)qs=fl.map(function(){return q});
+    fl.forEach(function(f,i){var v=qs[i];if(!v)return;var hit=e.parts.filter(function(x){return x.m===it.m&&x.f===f&&x.p===p&&!st[x.id]})[0];
+      if(hit)hit.q=yjNum(hit.q)+v;else e.parts.push({id:rid(),m:it.m,f:f,p:p,q:v})})});
+  a.f1="";a.f2="";a.q={};a.ev={};ui.confirm="";
+}
+function saveDraft(){
+  var e=ui.ed,vid=e.vid,old=e.id?D.loads[e.id]:null,fixed=false,o;
+  if(e.id&&!old){say("この搬入は消されていました。もう一度渡すと、新しく入ります。","bad");e.id=null;ui.top=true;return}
+  /* 入力しているあいだに揚重業者が置き終えた行き先は、元の内容に戻す */
+  if(old){var was={};yjParts(old).forEach(function(p){was[p.id]=p});
+    Object.keys(old.st||{}).forEach(function(k){var w=was[k];if(!w)return;var c=e.parts.filter(function(p){return p.id===k})[0];
+      if(!c||yjNum(c.q)!==w.q||c.f!==w.f||c.p!==w.p){e.parts=e.parts.filter(function(p){return p.id!==k});e.parts.push({id:k,m:w.m,f:w.f,p:w.p,q:w.q});fixed=true}
+      if(!e.items.some(function(i){return i.m===w.m})){var i0=old.items[w.m];e.items.push(blank(i0));e.items[e.items.length-1].m=w.m;fixed=true}})}
+  if(fixed){say("揚重業者がもう置き終わった行き先があったので、そこは元に戻しました。数を確かめて、もう一度渡してください。","bad");ui.top=true;return}
+  var used=edUsed(e);if(!used.length||used.some(function(i){return !i.name.trim()||!yjNum(i.total)||edLeft(e,i)<0}))return;
+  if(used.length>100||e.parts.length>1000){say("車1台分に入れられるのは、100種類・行き先1,000件までです。分けて入れてください。","bad");ui.top=true;return}
+  if(ui.confirm!=="save"&&used.some(function(i){return edLeft(e,i)>0})){ui.confirm="save";return}
+  o=old?clone(old):{d:e.d,vid:vid,made:nowIso()};
+  o.vn=vname(vid);o.at=e.at||"";o.car=e.car.trim();o.items={};o.parts={};
+  used.forEach(function(i,n){o.items[i.m]={name:i.name.trim().slice(0,60),unit:i.unit,total:yjNum(i.total),memo:i.memo.trim(),n:n}});
+  e.parts.forEach(function(p,n){if(yjNum(p.q)&&o.items[p.m])o.parts[p.id]={m:p.m,f:p.f,p:p.p,q:yjNum(p.q),n:n}});
+  if(old){var t=yjChange(old,o);if(t.length)o.log=(old.log||[]).slice(-7).concat([{at:nowIso(),by:who(),t:yjJoin(t).slice(0,300)}]);var df=diff(old,o,1);if(df)setLoad(e.id,df)}
+  else setLoad(e.d+"_"+rid(),o,true);
+  say(old?"なおした内容を、揚重業者の画面に出しました。":(used.length>1?used.length+"種類を":"「"+used[0].name.trim()+"」を")+"、揚重業者の画面に出しました。");
+  ui.d=e.d;ui.ed=null;ui.confirm="";ui.top=true;keepDraft();
+}
+
+/* ==== 揚重業者 ==== */
+/* この端末の揚重業者が見たあとに変わった所を知らせる。覚えるのはこの端末の中だけ({搬入:変更の数}) */
+function changes(ids){
+  var s=load(SEEN)||{},nk="d:"+ui.d,first=!s[nk],ch=false,out=[];
+  if(ui.d<today())return out;
+  ids.forEach(function(id){var l=D.loads[id],n=(l.log||[]).length;
+    if(s[id]===undefined){if(first){s[id]=n;ch=true}else out.push({id:id,add:true})}
+    else if(n>s[id])out.push({id:id,log:l.log.slice(s[id])})});
+  if(first&&ids.length){s[nk]=1;ch=true}
+  if(ch){Object.keys(s).forEach(function(k){if(k.replace("d:","").slice(0,10)<yjAdd(today(),-7))delete s[k]});store(SEEN,s)}
+  return out;
+}
+function cView(){
+  var t=today(),nights=[t],k=tabNow(),ids=loadIds(ui.d),s=yjStat(loadsOf(ids)),h;
+  if(k==="cal")return '<div class="main" id="mn"><div class="col">'+notices()+calGrid()+'</div><div class="col">'+cNight(ids,s)+'</div></div>';
+  Object.keys(D.loads).forEach(function(id){var d=D.loads[id].d;if(d>=yjAdd(t,-1))nights.push(d)});
+  h=dchips(nights,false)+nightBox();
+  if(!ids.length)return h+(rollOf(ui.d)?rollView(ui.d):'<section class="panel"><h2>'+nightTitle()+'</h2><p class="empty">この夜の搬入は、まだ入っていません。搬入業者が入れると、ここに自動で出ます。</p></section>');
+  if(closed(ui.d))h+='<div class="note"><span>'+(ENV.admin?'締めた夜です。管理者が直すと、揚重の回数と在庫も直ります。':'締めた夜です。見るだけで、変えられません。')+'</span></div>';
+  h+='<div class="prog"><div class="l"><b>'+nightTitle()+'</b><span>置いた <b class="num">'+s.done+'</b> / '+s.jobs+'件</span></div><div class="pbar" role="img" aria-label="'+s.jobs+'件のうち'+s.done+'件 置き終わり"><i style="width:'+(s.jobs?(s.done-s.diff)/s.jobs*100:0)+'%"></i><i class="df" style="width:'+(s.jobs?s.diff/s.jobs*100:0)+'%"></i></div>'
+    +(k==="rc"||locked(ui.d)?'':'<div class="evp" role="group" aria-label="いま使っているエレベーター"><span>使うEV</span>'+evList().map(function(e){return '<button type="button" data-act="ev" data-ev="'+e+'" aria-pressed="'+(ui.ev===e)+'" aria-label="エレベーター'+e+'">'+e+'</button>'}).join("")+'</div>')+'</div>';
+  changes(ids).forEach(function(c){var l=D.loads[c.id];
+    h+='<div class="note" id="xn-'+esc(c.id)+'"><span>'+chip(l)+' '+(c.add?'の搬入があとから増えました('+yjItems(l).length+'種類)':'の搬入が変わりました<br>'+c.log.map(function(x){return esc(x.t)}).join("<br>"))+'</span><button class="btn" data-act="cack" data-id="'+esc(c.id)+'">見ました</button></div>'});
+  return h+(k==="rc"?cReceive(ids):k==="ven"?cVendors(ids):cFloors(ids));
+}
+/* 搬入予定(詳しい表示)で選んだ夜 */
+function cNight(ids,s){
+  var h='<h2>'+nightTitle()+'</h2>'+nightBox();
+  if(!ids.length)return h+(rollOf(ui.d)?rollView(ui.d):'<section class="panel"><p class="empty">この夜の搬入は、まだ入っていません。</p></section>');
+  return h+'<section class="panel"><p>車'+s.del+'台・'+s.kinds+'種類・置いた <b>'+s.done+'/'+s.jobs+'件</b></p><button class="big primary" data-act="tab" data-k="floor">この夜の作業を開く</button></section>'
+    +ids.map(function(id){var l=D.loads[id],i=yjItems(l);return '<article class="mat" id="xd-'+esc(id)+'">'+delHead(l)+chip(l)+'<b style="margin-left:auto">'+i.length+'種類</b></div><ul class="kds">'+i.map(function(x){return kindRow(id,l,x,false,false)}).join("")+'</ul></article>'}).join("");
+}
+function leftNote(ids){return ids.filter(function(id){return yjLefts(D.loads[id]).length}).map(function(id){var l=D.loads[id],tl=tel(l.vid),x=yjLefts(l);
+  return '<div class="note bad"><span>'+chip(l)+' '+x.slice(0,3).map(function(i){return '<b>'+esc(i.name)+'</b> あと '+qty(i.left,i.unit)}).join("、")+(x.length>3?' ほか'+(x.length-3)+'種類':'')+' の行き先が決まっていません。搬入業者に確かめてください。'+(tl?' 電話 '+tl:'')+'</span></div>'}).join("")}
+function cReceive(ids){
+  return '<p class="hint">トラックから下ろした数が、総数と合っているかを確かめます。到着の早い順です。</p>'+ids.map(function(id){
+    var l=D.loads[id],its=yjItems(l),rc=l.rc||{},tl=tel(l.vid),rest=its.filter(function(i){return !rc[i.id]}),h;
+    h='<article class="mat" id="xd-'+esc(id)+'">'+delHead(l)+chip(l)+(rest.length?'':'<b class="okt" style="margin-left:auto">✓ 確かめた</b>')+'</div>'+(tl?'<p class="hint">電話 '+tl+'</p>':'')+'<ul class="rcs">'+its.map(function(i){
+      var r=rc[i.id],bad=yjRcBad(l,i.id),cl=locked(l.d),k=' data-id="'+esc(id)+'" data-pid="rc_'+esc(i.id)+'"',on=isDif(id,"rc_"+i.id);
+      return '<li id="xr-'+esc(id)+'-'+esc(i.id)+'" class="'+(r?(bad?'df':'ok'):'')+'"><div class="w"><b class="nm">'+esc(i.name)+'</b><span class="num">'+yjFmt(i.total)+'<small>'+esc(i.unit)+'</small></span></div>'+(r&&i.memo?'<p class="hint">注意: '+esc(i.memo)+'</p>':'')
+        +(r?'<div class="r"><b class="'+(bad?'badt':'okt')+'">'+(bad?esc(yjRcText(l,i.id)):'✓ そろっている')+' <small>'+esc(fmtAt(r.at))+'</small></b>'+(cl?'':'<button class="link sm" data-act="rcundo" data-id="'+esc(id)+'" data-m="'+esc(i.id)+'">取り消す</button>')+'</div>':'')
+        +(on?'<div class="dif"><div class="lbl">下ろした数<div>'+stepper("d-q",ui.dif.q,'data-x="q"',"下ろした数")+' '+esc(i.unit)+'</div></div><div class="two"><button class="big primary" data-act="rcsend">これで送る</button><button class="big" data-act="difoff">もどる</button></div></div>'
+          :r||(cl&&!i.memo)?'':'<div class="r"><span>'+(i.memo?'注意: '+esc(i.memo):'')+'</span>'+(cl?'':'<button class="btn sm" data-act="dif"'+k+'>数がちがう</button>')+'</div>')+'</li>'}).join("")+'</ul>'
+      +(rest.length&&!locked(l.d)?'<button class="big okb" data-act="rcall" data-id="'+esc(id)+'">'+(rest.length>1?(rest.length===its.length?'':'のこり')+rest.length+'種類とも そろっている':(its.length>1?esc(rest[0].name)+'は ':'')+'そろっている')+'</button>':'');
+    return h+'</article>'}).join("");
+}
+function difBox(it,p){
+  var x=ui.dif,u=it.unit||"";
+  return '<div class="dif"><div class="lbl">置いた数<div>'+stepper("d-q",x.q,'data-x="q"',"置いた数")+' '+esc(u)+' <span class="hint">/ '+qty(p.q,u)+'</span></div></div>'
+    +'<div class="lbl">置いた場所'+placeChips(x.p,x.own,"xplace",p.p)+(x.own?'<input type="text" id="d-p" data-x="p" maxlength="30" value="'+esc(x.p)+'" placeholder="例: 階段の横" aria-label="置いた場所">':'')+'</div>'
+    +'<div class="lbl">わけ<div class="pch">'+WHY.map(function(w){return '<button type="button" data-act="xwhy" data-k="'+esc(w)+'" aria-pressed="'+(x.why===w)+'">'+esc(w)+'</button>'}).join("")+'</div></div>'
+    +'<label class="lbl">伝えたいこと<input type="text" id="d-memo" data-x="memo" maxlength="100" value="'+esc(x.memo)+'" placeholder="なくてもよい"></label>'
+    +'<div class="two"><button class="big primary" data-act="xsend">これで送る</button><button class="big" data-act="difoff">もどる</button></div></div>';
+}
+function isDif(id,pid){return !!ui.dif&&ui.dif.id===id&&ui.dif.pid===pid}
+/* 1種類を1か所に置く1件 */
+function job(x){
+  var p=x.part,s=x.st,it=x.it,cl=locked(x.l.d),k=' data-id="'+esc(x.id)+'" data-pid="'+esc(x.pid)+'"',h;
+  h='<li id="xj-'+esc(x.id)+'-'+esc(x.pid)+'" class="'+(s?(s.k==="diff"?'df':'ok'):'')+'"><div class="w"><b class="nm">'+(s&&s.k!=="diff"?'✓ ':'')+esc(it.name)+'</b><span class="num">'+yjFmt(p.q)+'<small>'+esc(it.unit)+'</small></span></div>';
+  if(!s&&it.memo)h+='<p class="mm">注意: '+esc(it.memo)+'</p>';
+  if(s)h+='<div class="r"><span>'+(s.k==="diff"?esc(yjStText(it,p,s)):'置いた')+' <small>'+esc(fmtAt(s.at))+(s.ev?' EV'+yjNum(s.ev):'')+'</small></span>'+(cl?'':'<button class="link sm" data-act="undo"'+k+'>取り消す</button>')+'</div>';
+  else if(cl)h+='<p class="hint">置いた記録がありません。</p>';
+  else if(isDif(x.id,x.pid))h+=difBox(it,p);
+  else h+='<div class="two"><button class="big okb" data-act="ok"'+k+'>置いた</button><button class="big sm2" data-act="dif"'+k+'>数・場所が<br>ちがう</button></div>';
+  return h+'</li>';
+}
+function firstOpen(F){for(var i=0;i<F.length;i++)if(F[i].done<F[i].total)return F[i].f;return null}
+function cFloors(ids){
+  var F=yjFloors(D.loads,ids,CFG),h=leftNote(ids);
+  if(!F.length)return h+'<section class="panel"><p class="empty">行き先が決まった搬入材は、まだありません。</p></section>';
+  if(ui.open===null)ui.open=firstOpen(F)||0;
+  return h+'<ol class="tower">'+F.map(function(x,i){
+    var on=ui.open===x.f,dn=x.done===x.total,evs=yjEvs(x.f,CFG),nx=null,b="";
+    if(on){
+      if(evs.length<CFG.evn)b+='<p class="'+(evs.indexOf(ui.ev)<0?'badt':'hint')+'">'+(evs.length?(evs.indexOf(ui.ev)<0?'EV'+ui.ev+'は'+x.f+'階に停まりません。':'')+'停まるのは '+evs.map(function(e){return "EV"+e}).join("・")+' です。':'この階に停まるエレベーターがありません。')+'</p>';
+      x.spots.forEach(function(S){b+='<div class="spot" id="xs-'+x.f+'-'+yjKey(S.p)+'"><div><span class="place">'+esc(S.p)+'</span></div>'+S.groups.map(function(G){var gk=x.f+"|"+S.p+"|"+G.vid,rest=G.total-G.done;
+        return '<div class="grp" id="xg-'+yjKey(gk)+'"><div class="grp-h">'+chip(G.l)+'<span class="muted">'+G.done+'/'+G.total+'種類</span></div>'
+          +(rest>1&&!locked(ui.d)?'<button class="big okb" data-act="grpok" data-k="'+esc(gk)+'">'+(ui.confirm==="g-"+gk?'もう一度押すと、'+rest+'種類を「置いた」にします':(G.done?'のこり':'')+rest+'種類を まとめて置いた')+'</button>':'')
+          +'<ul class="jobs">'+G.items.map(job).join("")+'</ul></div>'}).join("")+'</div>'});
+      if(dn){for(var j=1;j<=F.length;j++){var y=F[(i+j)%F.length];if(y.done<y.total){nx=y;break}}
+        b+=nx?'<button class="big primary" data-act="next" data-f="'+nx.f+'">'+x.f+'階は終わり。次は '+nx.f+'階へ</button>':'<div class="note ok"><span><b>ぜんぶの階が終わりました。</b>おつかれさまでした。</span></div>'}
+    }
+    return '<li class="flr'+(on?' open':'')+(dn?' done':'')+'" id="f-'+x.f+'"><button class="flr-h" data-act="floor" data-f="'+x.f+'" aria-expanded="'+on+'"><span class="cage"></span><span class="fno">'+x.f+'<small>階</small></span><span class="fin">'+esc(x.spots.map(function(z){return z.p}).join("・"))+'</span><span class="fct">'+(dn?'✓ ':'')+x.done+'/'+x.total+'</span></button>'+(on?'<div class="flr-b">'+b+'</div>':'')+'</li>'}).join("")+'</ol>';
+}
+function cVendors(ids){
+  return leftNote(ids)+ids.map(function(id){var l=D.loads[id],tl=tel(l.vid),its=yjItems(l);
+    return '<article class="mat" id="xd-'+esc(id)+'">'+delHead(l)+chip(l)+'<b style="margin-left:auto">'+its.length+'種類</b></div>'+(tl?'<p class="hint">電話 '+tl+'</p>':'')+'<ul class="kds">'+its.map(function(i){return kindRow(id,l,i,false,!locked(l.d))}).join("")+'</ul>'+'</article>'}).join("");
+}
+function coNow(){return ENV.admin?(ENV.mode==="local"&&ui.as==="crew"?"揚重(見本)":"管理者"):(person()||{}).company||""}
+/* 置いた記録。まとめて押したときは、1回の搬入ごとに1回の保存にまとめる */
+function mark(list){
+  var by={};list.forEach(function(x){var l=D.loads[x.id],p=l&&yjParts(l).filter(function(z){return z.id===x.pid})[0],o=x.o;if(!p)return;
+    /* 予定どおりなら、数と場所は書かない(文書を小さくして、書き込みと通信を減らす) */
+    (by[x.id]=by[x.id]||{})[x.pid]=Object.assign(o&&o.k==="diff"?{k:"diff",q:o.q,p:o.p,why:o.why,memo:o.memo}:{k:"ok"},{ev:ui.ev||null},stamp())});
+  Object.keys(by).forEach(function(id){setLoad(id,{st:by[id]})});
+}
+
+/* ==== 管理者 ==== NRボックスと同じ: 今日やること・カレンダー・階マップ・業者入力・集計と棚卸し・登録・設定 */
+function aView(){var k=tabNow();return k==="cal"?'<div class="main" id="mn"><div class="col">'+notices()+calGrid()+'</div><div class="col">'+aNight()+'</div></div>':k==="map"?aMap():k==="vin"?(vidNow()?vInput(vidNow()):vView()):k==="rep"?aRep():k==="mem"?aMem():k==="set"?aSet():aHome()}
+var MEMO={};/* 描き直すたびに空にする */
+function tasks(){return MEMO.tasks||(MEMO.tasks=tasks0())}
+function tasks0(){
+  var t=today(),o=[],lf={},un=[],ne=[],old=[];
+  Object.keys(D.loads).forEach(function(id){var l=D.loads[id];if(!l.items||l.d<yjAdd(t,-1))return;
+    if(l.d>=t){var x=yjLefts(l);if(x.length)(lf[l.d]=lf[l.d]||[]).push(l.vn+" "+x[0].name+(x.length>1?"ほか"+(x.length-1)+"種類":""));if(yjParts(l).some(function(p){return !yjEvs(p.f,CFG).length}))ne.push(l)}
+    yjIssues(l).forEach(function(x){if(!x.seen)un.push({l:l,x:x})})});
+  if(un.length)o.push({t:"数や場所のちがいが "+un.length+"件あります",s:un.slice(0,2).map(function(z){return z.l.vn+" "+z.x.name+(z.x.f?" "+z.x.f+"階":"")}).join("・")+(un.length>2?" ほか":"")+"(搬入業者がまだ見ていません)",k:"cal",d:un[0].l.d,w:1});
+  /* 昨日の夜の、置いた記録がない行き先。締める前に気づけるように */
+  var ns=yjStat(loadsOf(loadIds(yjAdd(t,-1))));if(ns.jobs>ns.done)o.push({t:"昨日の夜の搬入で、置いた記録がない所が "+(ns.jobs-ns.done)+"件あります",s:"記録がないと、揚重の回数と在庫に入りません。揚重業者に確かめてください",k:"cal",d:yjAdd(t,-1),w:1});
+  Object.keys(lf).sort().forEach(function(d){o.push({t:fmtD(d)+"の夜の、行き先が決まっていない搬入材",s:lf[d].slice(0,3).join("・")+(lf[d].length>3?" ほか":""),k:"cal",d:d,w:1})});
+  if(ne.length)o.push({t:"EVが停まらない階への搬入が "+ne.length+"件あります",s:ne.slice(0,2).map(function(l){return fmtD(l.d)+" "+l.vn}).join("・"),k:"cal",d:ne[0].d,w:1});
+  vendorIds().forEach(function(v){var x=D.vendors[v];if(x.up&&(x.tana||String(x.at||"").slice(0,10))<yjAdd(t,-30))old.push(vname(v))});
+  if(old.length)o.push({t:"棚卸しをしていない業者が "+old.length+"社あります",s:old.slice(0,3).join("・")+(old.length>3?" ほか":"")+"(30日以上たっています)",k:"rep",j:"tana"});
+  return o;
+}
+function aHome(){
+  var t=today(),ids=loadIds(t),s=yjStat(loadsOf(ids)),m=yjStat(loadsOf(loadIds(yjAdd(t,1)))),ts=tasks(),mo=t.slice(0,7),M=(needRolls([mo]),yjMonth(rollsAll(),mo).by),vs=Object.keys(M).filter(function(v){return M[v].n}).sort(function(a,b){return M[b].n-M[a].n}),h;
+  h='<div class="todo'+(!ids.length?' calm':s.jobs&&s.done===s.jobs?' done':'')+'"><div class="k">今夜の揚重</div><div class="when">'+esc(fmtLong(t))+'</div>'+(ids.length?'<p class="what"><b>'+s.vn+'</b>社・車<b>'+s.del+'</b>台・<b>'+s.kinds+'</b>種類</p><div class="pbar"><i style="width:'+(s.jobs?s.done/s.jobs*100:0)+'%"></i></div><p>置いた <b>'+s.done+'/'+s.jobs+'件</b>・荷受けの確かめ <b>'+s.rc+'/'+s.kinds+'種類</b></p><button class="big primary" data-act="sgo" data-k="cal" data-d="'+t+'">今夜のようすを見る</button>':'<p class="what">今夜の搬入は入っていません。</p>')+'</div>';
+  h+='<section class="panel"><div class="head"><h2>今日やること</h2><span class="muted">'+ts.length+'件</span></div>'+(ts.length?'<div class="tasks">'+ts.map(function(x){return '<div class="task'+(x.w?' warn':'')+'"><div><b>'+esc(x.t)+'</b><small>'+esc(x.s)+'</small></div><button class="btn primary" data-act="sgo" data-k="'+x.k+'"'+(x.d?' data-d="'+x.d+'"':'')+(x.j?' data-j="'+x.j+'"':'')+'>開く</button></div>'}).join("")+'</div>':'<p class="empty">いまやることはありません。</p>')+'<p class="hint">やることが終わると、この一覧から消えます。</p></section>';
+  if(m.del)h+='<section class="panel"><h3>明日の夜の搬入</h3><p>'+m.vn+'社・車'+m.del+'台・'+m.kinds+'種類</p></section>';
+  if(vs.length)h+='<section class="panel"><div class="head"><h3>'+(+mo.slice(5,7))+'月の揚重の回数</h3><button class="btn sm" data-act="sgo" data-k="rep">集計を開く</button></div><ul class="later">'+vs.slice(0,6).map(function(v){return '<li><span>'+chip({vid:v,vn:D.vendors[v]?"":M[v].nm})+'</span><b style="margin-left:auto"><span class="num" style="font-size:20px">'+M[v].n+'</span>回</b></li>'}).join("")+'</ul></section>';
+  return h;
+}
+/* カレンダーで選んだ夜の中身 */
+function aNight(){
+  var ids=loadIds(ui.d),ls=loadsOf(ids),s=yjStat(ls),nt=D.nights[ui.d]||{},cl=closed(ui.d),h='<div class="head"><h2>'+nightTitle()+'</h2>'+(cl&&ids.length?'<span class="pill">締め済み</span>':'')+'</div>',note;
+  note='<section class="panel"><h3>みんなへの案内</h3><p class="hint">この夜の搬入業者と揚重業者の画面の上に出ます。</p><textarea id="nt-m" data-f="ntm" maxlength="400" placeholder="例: 23時から28階の廊下で養生作業があります" aria-label="みんなへの案内">'+esc(nt.memo||"")+'</textarea></section>';
+  if(cl)note=nightBox();
+  if(!ids.length)return h+(rollOf(ui.d)?rollView(ui.d):'<section class="panel"><p class="empty">この夜の搬入は、入っていません。</p></section>')+note;
+  h+='<div class="kpis"><div><small>置き終わり</small><span class="num">'+(s.jobs?Math.floor(s.done/s.jobs*100):0)+'<small>%('+s.done+'/'+s.jobs+'件)</small></span></div><div><small>搬入材</small><span class="num">'+s.kinds+'<small>種類</small></span></div><div><small>搬入業者</small><span class="num">'+s.vn+'<small>社・車'+s.del+'台</small></span></div><div><small>荷受けの確かめ</small><span class="num">'+s.rc+'<small> / '+s.kinds+'種類</small></span></div></div>';
+  if(cl)h+='<div class="note"><span>置いた記録のもれや間違いは、ここから直せます。揚重の回数と在庫も一緒に直ります。</span><button class="btn" data-act="fix">この夜の記録を直す</button></div>';
+  var is=[];ids.forEach(function(id){var l=D.loads[id],ne={};yjIssues(l).forEach(function(x){is.push({l:l,x:x})});yjLefts(l).forEach(function(i){is.push({l:l,n:i.name,w:"あと "+yjFmt(i.left)+i.unit+" の行き先が決まっていません"})});
+    yjParts(l).forEach(function(p){if(!yjEvs(p.f,CFG).length)ne[p.f]=1});ne=Object.keys(ne).map(Number).sort(function(a,b){return a-b});if(ne.length)is.push({l:l,n:"",w:yjFmtFloors(ne)+"に停まるエレベーターがありません"})});
+  if(is.length)h+='<section class="panel"><h3>気をつけること <span class="cnt">'+is.length+'</span></h3><ul class="iss">'+is.map(function(z){var l=z.l;return z.w?'<li class="wn"><span>'+chip(l)+' <b>'+esc(z.n)+'</b></span><span>'+esc(z.w)+'</span></li>':'<li class="'+(z.x.seen?'seen':'')+'"><span>'+chip(l)+' <b>'+esc(z.x.name)+(z.x.f?' '+z.x.f+'階':' 荷受け')+'</b></span><span>'+esc(z.x.text)+'</span><small class="muted">揚重業者 '+esc(z.x.by)+' '+esc(fmtAt(z.x.at))+(z.x.seen?'・搬入業者が見ました':'・搬入業者はまだ見ていません')+'</small></li>'}).join("")+'</ul></section>';
+  h+='<section class="panel"><h3>階ごとのようす</h3><p class="hint">ぬりつぶした会社は置き終わり、枠だけの会社はまだです。数字は、置いた種類の数です。</p><div class="map">'+yjFloors(D.loads,ids,CFG).map(function(F){var b="";F.spots.forEach(function(S){S.groups.forEach(function(G){b+=chip(G.l,G.done===G.total?'':'wait',' '+G.done+'/'+G.total)})});return '<span class="f">'+F.f+'階</span><span class="b">'+b+'</span><span class="c '+(F.done===F.total?'okt':'')+'">'+F.done+'/'+F.total+'</span>'}).join("")+'</div></section>'+note;
+  h+=ids.map(function(id){var l=D.loads[id],tl=tel(l.vid),its=yjItems(l);return '<article class="mat" id="xd-'+esc(id)+'">'+delHead(l)+chip(l)+'<b style="margin-left:auto">'+its.length+'種類</b></div>'+(tl?'<p class="hint">電話 '+tl+'</p>':'')+'<ul class="kds">'+its.map(function(i){return kindRow(id,l,i,false,false)}).join("")+'</ul>'+'<div class="row"><button class="btn sm" data-act="edit" data-id="'+esc(id)+'">搬入の内容を直す</button></div></article>'}).join("");
+  return h+'<section class="panel"><h3>揚重表を文字で渡す</h3><p class="hint">LINEやメールに貼れる形で写します。</p><button class="btn" data-act="copytext">この夜の揚重表をコピー</button></section>';
+}
+/* ---- 階マップ ---- 建物を横から見た図。置いてある材料(在庫)か、選んだ夜の搬入を、業者の色で並べる */
+function evList(){var a=[];for(var e=1;e<=CFG.evn;e++)a.push(e);return a}
+function aMap(){
+  var md=ui.mapMode==="n"?"n":"s";if(md==="s")needStock();
+  var ven=ui.mapVen,fl={},vs={},max=1,h,f;
+  function put1(v,f,x){if(ven&&v!==ven)return;var o=fl[f]=fl[f]||{n:0,v:{}},q=o.v[v]=o.v[v]||[];q.push(x);o.n++;vs[v]=(vs[v]||0)+1;max=Math.max(max,o.n)}
+  if(md==="s")vendorIds().forEach(function(v){yjStockList(stockOf(v)).forEach(function(x){put1(v,x.f,{n:x.n,q:x.q,u:x.u,p:x.p})})});
+  else loadIds(ui.d).forEach(function(id){var l=D.loads[id],it={};yjItems(l).forEach(function(i){it[i.id]=i});yjParts(l).forEach(function(p){put1(l.vid,p.f,{n:it[p.m].name,q:p.q,u:it[p.m].unit,p:p.p,ok:!!(l.st||{})[p.id]})})});
+  h='<section class="panel"><h2>階マップ</h2><p class="hint">建物を横から見た図です。'+(md==="s"?'いま各階に置いてある材料の種類の数':nightTitle()+'に各階へ上げる材料の種類の数')+'を、業者の色で並べています。階を押すと、中身が出ます。</p>'
+    +'<div class="tabs" role="group" aria-label="表示する数"><button type="button" data-act="mapm" data-k="s" aria-selected="'+(md==="s")+'">置いてある材料</button><button type="button" data-act="mapm" data-k="n" aria-selected="'+(md==="n")+'">'+(night(ui.d)||fmtD(ui.d))+'の搬入</button></div>'
+    +'<label class="pickv"><span>業者</span><select id="map-v" data-f="mapv"><option value="">すべて</option>'+vendorIds().map(function(v){return '<option value="'+esc(v)+'"'+(v===ven?' selected':'')+'>'+esc(vname(v))+'</option>'}).join("")+'</select></label>'
+    +'<label class="ck"><input type="checkbox" id="map-o" data-f="mapo"'+(ui.mapOnly?' checked':'')+'>材料のある階だけ出す</label>';
+  if(!Object.keys(fl).length&&ui.mapOnly)return h+'<p class="empty">'+(md==="s"?'置いてある材料の記録は、まだありません。':'この夜の搬入はありません。')+'</p></section>';
+  h+='<div class="fmap"><div class="fm-h"><span>階</span><span>EV</span><span>材料</span><span>種類</span></div>';
+  for(f=CFG.fmax;f>=CFG.fmin;f--){var o=fl[f],on=ui.mo===f;if(ui.mapOnly&&!o)continue;
+    h+='<button type="button" class="fm-r'+(o?'':' empty')+'" data-act="mapf" data-f="'+f+'" aria-expanded="'+on+'"'+(o?'':' disabled')+'><span class="fm-f">'+f+'階</span><span class="fm-e">'+evList().map(function(e){var st=yjStops(f,e,CFG);return '<u class="'+(st?'on':'off')+'">'+(st?'○':'×')+'</u>'}).join("")+'</span><span class="fm-b">'+(o?Object.keys(o.v).sort(function(a,b){return o.v[b].length-o.v[a].length}).map(function(v){var i=vix(v);return '<i style="flex:'+o.v[v].length+' 1 auto;background:'+COLORS[i]+';color:'+VTEXT[i]+'">'+esc(vname(v))+' '+o.v[v].length+'</i>'}).join("")+(o.n<max?'<i class="sp0" style="flex:'+(max-o.n)+' 1 0"></i>':''):'')+'</span><span class="fm-t">'+(o?o.n:'')+'</span></button>';
+    if(on&&o)h+='<div class="fm-d">'+Object.keys(o.v).map(function(v){return '<div>'+chip({vid:v})+'<ul class="prv">'+o.v[v].map(function(x){return '<li><span>'+(x.ok?'<b class="okt">✓ </b>':'')+esc(x.n)+' <small class="muted">'+esc(x.p)+'</small></span><b>'+qty(x.q,x.u)+'</b></li>'}).join("")+'</ul></div>'}).join("")+'</div>'}
+  return h+'</div><p class="hint evonly">○×は、EV1から順に、その階に停まるかどうかです。</p></section>';
+}
+/* ---- 集計・棚卸し ---- */
+/* 締めた夜の記録に、まだ締めていない夜(昨日・今夜)の分を足す {日付:{v,c}} */
+function rollsAll(){return MEMO.rolls||(MEMO.rolls=rolls0())}
+function rolls0(){
+  var o={},by={},t=today();Object.keys(D.rolls).forEach(function(m){var x=D.rolls[m];if(isObj(x.d))Object.keys(x.d).forEach(function(d){o[d]=x.d[d]})});
+  Object.keys(D.loads).forEach(function(id){var l=D.loads[id];if(l.items&&l.d<=t&&!o[l.d]&&l.d>lastDay())(by[l.d]=by[l.d]||[]).push(l)});Object.keys(by).forEach(function(d){o[d]=yjRoll(by[d]);if(d===t)Object.keys(o[d].v).forEach(function(v){o[d].v[v].j=o[d].v[v].dn})});return o;/* 今夜の分は、終わるまで「置いた率」を下げない */
+}
+/* いま置いてある材料 = 締めた分 + まだ締めていない夜に置いた分 */
+function stockOf(v){return MEMO["s"+v]||(MEMO["s"+v]=stock0(v))}
+function stock0(v){var t=today(),x=D.stock[v]||{},to=x.to||"",ls=Object.keys(D.loads).map(function(id){return D.loads[id]}).filter(function(l){return l.vid===v&&l.items&&l.d<=t&&l.d>to});return yjStockAdd(x.f,ls.length?yjRoll(ls).stock[v]:null)}
+function pct(a,b){return b>0?(a>=b?100:Math.min(99,Math.round(a/b*100))):null}
+function pctCell(p){return p===null?'<td class="muted">—</td>':'<td><b class="'+(p>=100?'okt':p>=80?'':'badt')+'">'+p+'%</b></td>'}
+function vlab(v,nm){return '<td class="l vn"><i class="dot" style="background:'+COLORS[vix(v)]+'"></i>'+esc(D.vendors[v]?vname(v):nm||"名称未設定")+'</td>'}
+function aRep(){
+  var t=today(),m=ui.rm||t.slice(0,7),ms=yjMonthsBack(m,6);needRolls(ms);needStock();
+  var all=rollsAll(),M=yjMonth(all,m),nm=function(v){return D.vendors[v]?vname(v):(M.by[v]||{}).nm||""},ids=Object.keys(M.by).sort(function(a,b){return M.by[b].n-M.by[a].n||(nm(a)<nm(b)?-1:1)}),ml=(+m.slice(5,7))+'月',T={n:0,nt:0,car:0,k:0,j:0,dn:0,df:0,sh:0},h,nts=Object.keys(all).filter(function(d){return d.slice(0,7)===m&&Object.keys(all[d].v||{}).some(function(v){return all[d].v[v].n})}).length;
+  ids.forEach(function(v){Object.keys(T).forEach(function(k){T[k]+=M.by[v][k]})});
+  h='<section class="panel"><div class="head"><h2>揚重の回数</h2><button class="link sm" data-act="jump" data-k="tana">棚卸しへ ↓</button></div><p class="hint">どの業者が何回揚重したかをまとめます。<b>トラック1台分の搬入を揚重すると、1回</b>と数えます。</p><label class="pickv"><span>月</span><input type="month" id="rp-m" data-f="rm" value="'+m+'"></label>';
+  if(ENV.mode==="db"&&!(RP[m]||{}).ok)h+='<p class="empty">読み込み中…</p>';
+  else if(!ids.length)h+='<p class="empty">この月の記録はありません。</p>';
+  else{var tl=function(k,v,s){return '<div><small>'+k+'</small><span class="num">'+v+'</span>'+(s?'<small>'+s+'</small>':'')+'</div>'};
+    h+='<div class="kpis">'+tl(ml+'の揚重',yjFmt(T.n)+'<small>回</small>',nts+'夜・'+ids.filter(function(v){return M.by[v].n}).length+'社')+tl('置いた',yjFmt(T.dn)+'<small>件</small>','予定の'+(pct(T.dn,T.j)===null?'—':pct(T.dn,T.j)+'%'))+tl('数・場所のちがい',T.df+'<small>件</small>','')+tl('荷受けの不足',T.sh+'<small>種類</small>','')+'</div>'
+      +'<h3>業者ごと</h3><div class="scroll"><table class="rep"><thead><tr><th class="l">業者</th><th>揚重の回数</th><th>夜の数</th><th>種類(のべ)</th><th>置いた件数</th><th>置いた率</th><th>ちがい</th><th>荷受けの不足</th></tr></thead><tbody>'
+      +ids.map(function(v){var x=M.by[v];return '<tr>'+vlab(v,x.nm)+'<td><b class="num">'+x.n+'</b>回</td><td>'+x.nt+'</td><td>'+x.k+'</td><td>'+x.dn+'</td>'+pctCell(pct(x.dn,x.j))+'<td>'+(x.df||"")+'</td><td>'+(x.sh||"")+'</td></tr>'}).join("")
+      +'<tr class="tot"><td class="l"><b>合計</b></td><td><b class="num">'+T.n+'</b>回</td><td>'+nts+'</td><td>'+T.k+'</td><td>'+T.dn+'</td>'+pctCell(pct(T.dn,T.j))+'<td>'+(T.df||"")+'</td><td>'+(T.sh||"")+'</td></tr></tbody></table></div>';
+    var cs=Object.keys(M.cr).sort();if(cs.length)h+='<h3>揚重業者ごと</h3><div class="scroll"><table class="rep"><thead><tr><th class="l">揚重業者</th><th>夜の数</th><th>置いた件数</th><th class="l">担当した業者</th></tr></thead><tbody>'+cs.map(function(c){var x=M.cr[c];return '<tr><td class="l"><b>'+esc(c)+'</b></td><td>'+x.nt+'</td><td>'+x.dn+'</td><td class="l">'+Object.keys(x.v).map(function(v){return esc(nm(v))}).join("・")+'</td></tr>'}).join("")+'</tbody></table></div>'}
+  h+=ui.nocsv?'<p class="hint">この画面では、ファイルの保存ができません。</p>':'<div class="row"><button class="btn" data-act="csv" data-k="sum">集計をCSVで保存</button><button class="btn" data-act="csv" data-k="det">明細をCSVで保存</button><button class="btn" data-act="csv" data-k="mon">月別の回数をCSVで保存</button></div>';
+  h+='</section>';
+  /* 月別(6か月) */
+  var mm={},va={};ms.forEach(function(x){mm[x]=yjMonth(all,x).by;Object.keys(mm[x]).forEach(function(v){if(mm[x][v].n)va[v]=mm[x][v].nm})});
+  var tot=function(v){return ms.reduce(function(a,x){return a+((mm[x][v]||{}).n||0)},0)},vl=Object.keys(va).sort(function(a,b){return tot(b)-tot(a)});
+  h+='<section class="panel"><h2>月別の揚重の回数</h2><p class="hint">'+ml+'までの6か月の、業者ごとの回数です。</p>'+(vl.length?'<div class="scroll"><table class="rep"><thead><tr><th class="l">業者</th>'+ms.map(function(x){return '<th'+(x===m?' class="cur"':'')+'>'+(+x.slice(5,7))+'月</th>'}).join("")+'<th>合計</th></tr></thead><tbody>'
+    +vl.map(function(v){return '<tr>'+vlab(v,va[v])+ms.map(function(x){var n=(mm[x][v]||{}).n||0;return '<td'+(x===m?' class="cur"':'')+'>'+(n||'<span class="muted">0</span>')+'</td>'}).join("")+'<td><b>'+tot(v)+'</b></td></tr>'}).join("")
+    +'<tr class="tot"><td class="l"><b>合計</b></td>'+ms.map(function(x){return '<td'+(x===m?' class="cur"':'')+'><b>'+vl.reduce(function(a,v){return a+((mm[x][v]||{}).n||0)},0)+'</b></td>'}).join("")+'<td><b>'+vl.reduce(function(a,v){return a+tot(v)},0)+'</b></td></tr></tbody></table></div>':'<p class="empty">この6か月の揚重はありません。</p>')+'</section>';
+  /* 棚卸し */
+  var tv=vendorIds(),sv=D.vendors[ui.stv]?ui.stv:tv[0];
+  h+='<section class="panel" id="tana"><h2>棚卸し</h2><p class="hint">揚重した材料が、いまどの階にいくつあるかを業者ごとに出しています。現場で数えた数を入れて「棚卸しを記録」を押すと、アプリの数を実際の数に合わせ、差を記録に残します。</p>';
+  if(!sv)return h+'<p class="empty">業者がまだいません。</p></section>';
+  if(ENV.mode==="db"&&!LOADED.stock)return h+'<p class="empty">読み込み中…</p></section>';
+  return h+'<div class="scroll"><table class="rep"><thead><tr><th class="l">業者</th><th>種類</th><th>階</th><th class="l">最後の棚卸し</th><th>差</th></tr></thead><tbody>'+tv.map(function(v){var l=yjStockList(stockOf(v)),f={},k={},x=D.stock[v]||{};l.forEach(function(z){f[z.f]=1;k[z.k]=1});return '<tr'+(v===sv?' class="cur"':'')+'>'+vlab(v)+'<td><b>'+Object.keys(k).length+'</b></td><td>'+Object.keys(f).length+'</td><td class="l">'+(x.last?fmtD(x.last):'<span class="muted">まだ</span>')+'</td><td>'+(x.last?(x.df||0)+'件':'')+'</td></tr>'}).join("")+'</tbody></table></div>'
+    +'<h3>棚卸しを入れる</h3><label class="pickv"><span>業者</span><select id="st-v" data-f="stv">'+tv.map(function(v){return '<option value="'+esc(v)+'"'+(v===sv?' selected':'')+'>'+esc(vname(v))+'</option>'}).join("")+'</select></label>'+stkForm(sv)+'</section>';
+}
+/* 「前と同じ内容から入れる」のために、最後に締めた3晩分を読む(本番だけ) */
+function recent(vid){if(ENV.mode!=="db")return;if(ENV.admin)needStock();Object.keys(histOf(vid)).sort().slice(-3).forEach(function(d){fetchOld(d,[vid]).catch(function(){})})}
+/* 棚卸しの入力(管理者と、その業者の本人)。階ごとに アプリの数 と 実際の数 */
+function stkForm(v){
+  var cur=yjStockList(stockOf(v)),lg=((D.stock[v]||{}).logs||[]).slice().reverse(),nw=!!ui.xo.stnew,h;
+  h='<label class="pickv"><span>棚卸しの日</span><input type="date" id="st-d" data-keep max="'+yjAdd(today(),1)+'" value="'+today()+'"></label><p class="hint">使い切った材料は 0 を入れます。数えていない材料は、空のままにします。</p><ul class="stk"><li class="hd"><span>材料</span><span>アプリの数</span><span>実際の数</span></li>'
+    +cur.map(function(x,i){return (i&&cur[i-1].f===x.f?'':'<li class="fl">'+x.f+'階</li>')+'<li id="xy-'+x.f+'-'+x.k+'"><span>'+esc(x.n)+'<small>'+esc(x.p)+'</small></span><b>'+qty(x.q,x.u)+'</b><input type="number" inputmode="numeric" min="0" id="sk-'+esc(v)+'-'+x.f+'-'+x.k+'" data-keep data-sf="'+x.f+'" data-sk="'+x.k+'" aria-label="'+x.f+'階 '+esc(x.n)+'の実際の数"></li>'}).join("")
+    +(cur.length?'':'<li><span class="muted">置いてある材料の記録はありません。</span></li>')+'</ul>'
+    +(nw?'<div class="addbox"><b>一覧にない材料</b><div class="set"><label class="lbl">階<input type="number" inputmode="numeric" id="sn-f" data-keep min="'+CFG.fmin+'" max="'+CFG.fmax+'"></label><label class="lbl">材料の名前<input type="text" id="sn-n" data-keep maxlength="60"></label><label class="lbl">数<input type="number" inputmode="numeric" id="sn-q" data-keep min="0"></label><label class="lbl">単位<select id="sn-u" data-keep>'+CFG.units.map(function(u){return '<option>'+esc(u)+'</option>'}).join("")+'</select></label></div></div>':'<div><button class="btn" data-act="xo" data-k="stnew" data-on="0">＋ 一覧にない材料を足す</button></div>')
+    +'<button class="big primary" data-act="stock" data-id="'+esc(v)+'"'+(ui.busy?' disabled':'')+'>'+(ui.busy?'記録しています…':'棚卸しを記録')+'</button>';
+  if(lg.length)h+='<h3>'+esc(vname(v))+'の棚卸しの記録</h3><ul class="cos">'+lg.slice(0,5).map(function(g){var it=g.it||[],df=it.filter(function(x){return x.a!==x.b});return '<li style="align-items:baseline"><b>'+fmtD(g.d)+'</b><span style="flex:1 1 220px">'+it.length+'種類を数えました。'+(df.length?'差があったのは '+df.length+'件<br><small class="muted">'+df.slice(0,6).map(function(x){return x.f+'階 '+esc(x.n)+' '+qty(x.a,x.u)+'→'+qty(x.b,x.u)}).join("<br>")+(df.length>6?'<br>ほか'+(df.length-6)+'件':'')+'</small>':'差はありません。')+(g.by?' <small class="muted">'+esc(g.by)+'</small>':'')+'</span></li>'}).join("")+'</ul>';
+  return h;
+}
+/* 棚卸しを記録: 数えた分だけ、アプリの数を実際の数に合わせる */
+function takeStock(v){
+  MEMO={};var d=val("st-d")||today(),cur=yjStockList(stockOf(v)),it=[],nf=yjNum(val("sn-f")),nn=val("sn-n"),nq=yjNum(val("sn-q")),nu=val("sn-u"),by=who(),at=nowIso();
+  cur.forEach(function(x){var e=document.querySelector('[data-sf="'+x.f+'"][data-sk="'+x.k+'"]');if(e&&e.value.trim()!=="")it.push({f:x.f,k:x.k,n:x.n,u:x.u,p:x.p,a:x.q,b:yjNum(e.value)})});
+  if(nn||nf||nq){var k=yjItKey(nn,nu);
+    if(!nn||!nf||!nq||nf<CFG.fmin||nf>CFG.fmax){say("一覧にない材料は、階・名前・数をぜんぶ入れてください。階は "+CFG.fmin+"〜"+CFG.fmax+"階です。","bad");ui.top=true;return}
+    if(cur.some(function(x){return x.f===nf&&x.k===k})){say(nf+"階の "+nn+" は一覧にあります。一覧のほうに入れてください。","bad");ui.top=true;return}
+    it.push({f:nf,k:k,n:nn,u:nu,p:"",a:0,b:nq})}
+  if(!it.length){say("数えた数を入れてから押してください。","bad");ui.top=true;return}
+  ui.busy=true;
+  txn(["stock/"+v],function(g){return [["stock/"+v,yjCount(g["stock/"+v],it,d,by,at)],["vendors/"+v,{tana:d}]]}).then(function(){
+    ui.busy=false;ui.xo.stnew=false;Array.prototype.forEach.call(document.querySelectorAll("[data-sk],#sn-f,#sn-n,#sn-q"),function(e){e.value=""});
+    say(vname(v)+"の棚卸しを記録しました。"+it.length+"種類を数えて、差は "+it.filter(function(x){return x.a!==x.b}).length+"件です。");ui.top=true;render();
+  },function(e){ui.busy=false;say("棚卸しを記録できませんでした("+((e&&e.code)||"error")+")。電波の良い所で、もう一度押してください。入れた数は残っています。","bad");ui.top=true;render()});
+}
+/* CSVの保存。お試し版(Claudeの画面の中)と、普通のブラウザの両方で使えるようにする */
+async function saveFile(name,rows){
+  var t=yjCsv(rows),d=null;
+  if(window.claude&&window.claude.use){try{d=await window.claude.use("downloads")}catch(e){}if(!d){ui.nocsv=true;render();return}
+    try{await d.save({filename:name,data:t});say(name+"を保存しました。")}catch(e){if(e&&e.code!=="declined")say("保存できませんでした。もう一度押してください。","bad")}render();return}
+  var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([t],{type:"text/csv"}));a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},1000);
+}
+async function csv(k){
+  MEMO={};
+  var m=ui.rm||today().slice(0,7),all=rollsAll(),M=yjMonth(all,m),nm=function(v,n){return D.vendors[v]?vname(v):n||""};
+  if(k==="sum")return saveFile("揚重の集計_"+m+".csv",[["業者","揚重の回数","夜の数","種類(のべ)","予定の件数","置いた件数","置いた率(%)","数・場所のちがい","荷受けの不足"]].concat(Object.keys(M.by).map(function(v){var x=M.by[v];return [nm(v,x.nm),x.n,x.nt,x.k,x.j,x.dn,pct(x.dn,x.j),x.df,x.sh]})));
+  if(k==="mon"){var ms=yjMonthsBack(m,6),va={};ms.forEach(function(x){var b=yjMonth(all,x).by;Object.keys(b).forEach(function(v){va[v]=va[v]||{nm:b[v].nm};va[v][x]=b[v].n})});return saveFile("月別の揚重の回数_"+m+".csv",[["業者"].concat(ms,["合計"])].concat(Object.keys(va).map(function(v){var z=0;return [nm(v,va[v].nm)].concat(ms.map(function(x){z+=va[v][x]||0;return va[v][x]||0}),[z])})))}
+  var ls=loadsOf(Object.keys(D.loads).filter(function(id){return D.loads[id].items&&D.loads[id].d.slice(0,7)===m}));
+  if(ENV.mode==="db"){try{await rollDoc(m);var ds=(D.rolls[m]||{}).d||{},w8=[];Object.keys(ds).forEach(function(d){w8.push(fetchOld(d,Object.keys(ds[d].v||{})))});await Promise.all(w8);ls=loadsOf(Object.keys(D.loads).filter(function(id){return D.loads[id].items&&D.loads[id].d.slice(0,7)===m}))}catch(e){say("明細を読み込めませんでした。","bad");render();return}}
+  var rows=[["夜","業者","到着","車","搬入材","総数","単位","階","場所","予定の数","置いた数","置いた場所","EV","置いた時刻","置いた人","メモ"]];
+  ls.sort(function(a,b){return a.d<b.d?-1:a.d>b.d?1:0}).forEach(function(l){var it={};yjItems(l).forEach(function(i){it[i.id]=i});yjParts(l).forEach(function(p){var s=(l.st||{})[p.id],i=it[p.m];rows.push([l.d,l.vn,l.at,l.car,i.name,i.total,i.unit,p.f,p.p,p.q,s?yjQ(s,p):"",s?s.p||p.p:"",s&&s.ev?"EV"+s.ev:"",s?fmtAt(s.at):"",s?yjBy(s):"",s?[s.why,s.memo].filter(Boolean).join(" "):""])})});
+  if(rows.length<2){say("この月の明細はありません。","bad");render();return}
+  return saveFile("揚重の明細_"+m+".csv",rows);
+}
+function aMem(){
+  var ids=vendorIds(),ppl=Object.keys(D.people),h;
+  h='<section class="panel"><h2>搬入業者</h2>'+(ids.length?'<ul class="cos">'+ids.map(function(v){var x=D.vendors[v],ms=ppl.filter(function(u){return D.people[u].role==="vendor"&&D.people[u].vid===v}),n=x.up||Object.keys(D.loads).some(function(i){return D.loads[i].vid===v});
+    return '<li id="xm-'+esc(v)+'"><span class="n"><span>'+chip({vid:v,vn:x.name})+'</span><span class="hint">'+(x.manual?'管理者が追加':'')+(tel(v)?' 電話 '+tel(v):'')+(x.code?' 参加コード '+esc(x.code):'')+(x.up?' 最後の揚重 '+fmtD(x.up):'')+'</span>'+ms.map(personRow).join("")+'</span>'+(n?'':'<button class="btn sm danger" data-act="vdel" data-id="'+esc(v)+'">'+(ui.confirm==="v-"+v?'もう一度押すと消えます':'けす')+'</button>')+'</li>'}).join("")+'</ul>':'<p class="empty">まだいません。</p>')
+    +'<h3>搬入業者を足す</h3><p class="hint">アプリを使わない業者の分を、管理者が代わりに入れるときに足します。</p><div class="set"><label class="lbl">会社名<input type="text" id="nv-n" data-keep maxlength="40"></label><label class="lbl">夜の電話番号<input type="tel" id="nv-t" data-keep maxlength="20"></label></div><div><button class="btn" data-act="vadd">足す</button></div></section>';
+  if(ENV.mode==="db"){var cs=ppl.filter(function(u){return D.people[u].role==="crew"});h+='<section class="panel"><h2>揚重業者</h2>'+(cs.length?'<ul class="cos">'+cs.map(function(u){return '<li id="xu-'+esc(u)+'"><span class="n"><b>'+esc(D.people[u].company)+'</b>'+personRow(u)+'</span></li>'}).join("")+'</ul>':'<p class="empty">まだいません。このアプリのURLを渡して、「揚重業者」で登録してもらいます。</p>')+'</section>'}
+  return h;
+}
+function personRow(u){var p=D.people[u],b=!!D.blocked[u];return '<span class="row" style="justify-content:space-between"><span class="hint">'+esc(p.name||"名前なし")+' '+esc(p.email||"")+(b?' <b class="badt">停止中</b>':'')+'</span><button class="btn sm'+(b?'':' danger')+'" data-act="block" data-id="'+esc(u)+'">'+(b?'使えるようにする':ui.confirm==="b-"+u?'もう一度押すと停止':'利用を止める')+'</button></span>'}
+function aSet(){
+  var c=CFG,h='<section class="panel"><h2>階とエレベーター</h2><div class="set">'
+    +[["fmin","いちばん下の階",c.fmin,1,YJ_MAXF],["fmax","いちばん上の階",c.fmax,1,YJ_MAXF],["evn","エレベーターの台数",c.evn,1,YJ_MAXE],["dayStart","日付が変わる時刻(時)",c.dayStart,0,12]].map(function(x){return '<label class="lbl">'+x[1]+'<input type="number" inputmode="numeric" id="s-'+x[0]+'" data-f="cfg" data-k="'+x[0]+'" min="'+x[3]+'" max="'+x[4]+'" value="'+x[2]+'"></label>'}).join("")+'</div>'
+    +'<p class="hint">夜の作業なので、朝'+c.dayStart+'時までは前の日の夜として扱います。</p><h3>停まる階</h3>';
+  evList().forEach(function(e){h+='<div class="evset"><span>EV'+e+'</span><input type="number" inputmode="numeric" id="s-a'+e+'" data-f="evr" data-e="'+e+'" data-k="0" value="'+c.ev[e][0]+'" aria-label="EV'+e+'のいちばん下の階"><span>階 〜</span><input type="number" inputmode="numeric" id="s-b'+e+'" data-f="evr" data-e="'+e+'" data-k="1" value="'+c.ev[e][1]+'" aria-label="EV'+e+'のいちばん上の階"><span>階</span><input type="text" id="s-n'+e+'" data-f="ns" data-e="'+e+'" value="'+esc(c.nsStr[e])+'" placeholder="停まらない階 例: 13,14,44-46" aria-label="EV'+e+'が停まらない階"></div>'});
+  if(ENV.mode==="db"&&ENV.db.nrConfig)h+='<div><button class="btn" data-act="nrcfg">NRボックスのアプリの階とEVの設定を写す</button></div>';
+  h+='</section><section class="panel"><h2>選べる場所と単位</h2><label class="lbl">場所(1行に1つ)<small>「EV1前」などエレベーターの前は、自動で入ります。</small><textarea id="s-pl" data-f="plist" rows="7">'+esc(c.places.join("\n"))+'</textarea></label><label class="lbl">単位(1行に1つ)<textarea id="s-un" data-f="ulist" rows="4">'+esc(c.units.join("\n"))+'</textarea></label></section>';
+  if(ENV.mode==="db"){
+    h+='<section class="panel"><h2>このアプリの入り口</h2><div class="row" style="align-items:flex-start"><div class="qr" role="img" aria-label="このアプリを開くQRコード">'+qr()+'</div><p style="flex:1 1 220px">搬入業者と揚重業者は、スマホで読み取って登録します。<br><span class="hint" style="overflow-wrap:anywhere">'+esc(location.origin+location.pathname)+'</span></p></div></section>';
+    var sm=Object.keys(D.vendors).some(function(v){return D.vendors[v].sample});
+    h+='<section class="panel"><h2>見本のデータ</h2><p class="hint">動きを試すための見本です。会社名・数・電話番号はすべて架空です。</p><div class="row">'+(sm?'<button class="btn danger" data-act="sampleoff">'+(ui.confirm==="soff"?'もう一度押すと消えます':'見本を消す')+'</button>':'<button class="btn" data-act="sampleon">見本を入れる</button>')+'</div></section>'}
+  return h;
+}
+function qr(){try{var q=qrcode(0,"M");q.addData(location.origin+location.pathname);q.make();return q.createSvgTag({cellSize:4,margin:2,scalable:true})}catch(e){return '<p class="hint">QRコードを作れませんでした</p>'}}
+
+/* ==== 登録(本番だけ) ==== */
+function regView(){
+  var r=ui.reg,h='<section class="panel login">';
+  if(!LOADED.people||!LOADED.blocked)return h+'<p class="empty">確認しています…</p></section>';
+  if(D.blocked[ENV.uid])return h+'<h2>利用が止められています</h2><p>心当たりがないときは、管理者に連絡してください。</p></section>';
+  h+='<h2>はじめての登録</h2><div class="pick2"><button type="button" data-act="rrole" data-k="vendor" aria-pressed="'+(r.role==="vendor")+'">搬入業者<small>搬入材を入れる</small></button><button type="button" data-act="rrole" data-k="crew" aria-pressed="'+(r.role==="crew")+'">揚重業者<small>荷を上げて置く</small></button></div>';
+  var vf=window.YJ_ACCOUNT&&!window.YJ_ACCOUNT.verified?'<p class="hint">管理者の方は、届いた確認メールのリンクを押してから開き直してください。<button class="link" data-act="verify">確認メールを送る</button></p>':'';
+  if(!r.role)return h+'<p class="hint">どちらかを押してください。</p>'+vf+'</section>';
+  if(r.role==="vendor")h+='<div class="tabs" role="tablist"><button role="tab" aria-selected="'+!r.join+'" data-act="rjoin" data-k="">新しい会社で登録</button><button role="tab" aria-selected="'+!!r.join+'" data-act="rjoin" data-k="1">参加コードで入る</button></div>';
+  if(r.role==="vendor"&&r.join)h+='<label class="lbl">参加コード<small>先に登録した同じ会社の人の画面に出ています。</small><input type="text" id="r-code" data-keep maxlength="8" autocapitalize="characters" autocomplete="off" placeholder="例: A7K2X9"></label>';
+  else h+='<label class="lbl">会社名<input type="text" id="r-co" data-keep maxlength="40" autocomplete="organization"></label>';
+  h+='<label class="lbl">お名前<input type="text" id="r-name" data-keep maxlength="30" autocomplete="name" value="'+esc(ENV.name)+'"></label>';
+  if(r.role==="vendor"&&!r.join)h+='<label class="lbl">夜に連絡がつく電話番号<small>揚重業者と管理者の画面に出ます。なくても登録できます。</small><input type="tel" id="r-tel" data-keep maxlength="20" autocomplete="tel"></label>';
+  return h+'<button class="big primary" data-act="regsend"'+(r.busy?' disabled':'')+'>'+(r.busy?'登録しています…':'登録する')+'</button></section>';
+}
+function val(id){var e=document.getElementById(id);return e?e.value.trim():""}
+function newCode(){var a="ABCDEFGHJKLMNPQRSTUVWXYZ23456789",c="";for(var i=0;i<6;i++)c+=a.charAt(Math.floor(Math.random()*a.length));return c}
+/* 会社と参加コードをまとめて作る(もうあれば、何もしない)。登録の途中で電波が切れて会社がないときも、次に開いたときにここで作る */
+function makeCo(name,t){
+  var v="vendors/"+ENV.uid;
+  return ENV.db.tx([v],function(g){if(g[v])return null;var c=newCode(),at=nowIso();return [[v,{name:name,tel:t||"",code:c,at:at}],["codes/"+c,{vid:ENV.uid,company:name,at:at}]]});
+}
+async function register(){
+  var r=ui.reg,co=val("r-co"),nm=val("r-name"),code=val("r-code").toUpperCase(),t=val("r-tel"),at=nowIso(),db=ENV.db;
+  if(r.role==="vendor"&&r.join?!code:!co){say(r.join?"参加コードを入れてください。":"会社名を入れてください。","bad");render();return}
+  r.busy=true;render();
+  try{
+    var p={role:r.role,vid:"",company:co,name:nm,email:ENV.email,at:at};
+    if(r.role==="vendor"){
+      if(r.join){var c=await db.doc("codes/"+code).get();if(!c){r.busy=false;say("その参加コードは見つかりません。もう一度確かめてください。","bad");render();return}p.vid=c.vid;p.company=c.company;p.code=code;await db.doc("people/"+ENV.uid).set(p)}
+      else{p.vid=ENV.uid;await db.doc("people/"+ENV.uid).set(p);await makeCo(co,t)}
+    }else await db.doc("people/"+ENV.uid).set(p);
+    location.reload();
+  }catch(e){r.busy=false;say("登録できませんでした("+((e&&e.code)||"error")+")。通信を確かめて、もう一度押してください。","bad");render()}
+}
+
+/* ==== 見本 ==== すべて架空。前の夜・今夜・明日の夜の3日分。long=true(お試し版)では、集計と棚卸しを試せるように前の月からの分も作る */
+function sample(long){
+  var t=today(),y=yjAdd(t,-1),m=yjAdd(t,1),V={},L={},N={},R={},c=0,CO=["見本揚重","見本荷揚げ"];
+  [["s1","A内装(見本)"],["s2","B設備(見本)"],["s3","C電気(見本)"],["s4","D建具(見本)"]].concat(long?[["s5","E床(見本)"],["s6","F塗装(見本)"]]:[]).forEach(function(v,i){V[v[0]]={name:v[1],tel:"090-0000-000"+(i+1),at:"2026-01-01T00:0"+i+":00Z",sample:true}});
+  function at(d,h,mi){var x=yjPd(d);x.setHours(h,mi,0,0);if(h<6)x.setDate(x.getDate()+1);return x.toISOString()}
+  function fl(a,p,q){return a.map(function(f){return [f,p,q]})}
+  function add(d,vid,tm,car,kinds,done,co){
+    var id=d+"_s"+(++c),l={d:d,vid:vid,vn:V[vid].name,at:tm,car:car,made:at(yjAdd(d,-1),10,c%60),items:{},parts:{},sample:true},n=0;
+    kinds.forEach(function(k,i){var im="k"+(i+1);l.items[im]={name:k[0],unit:k[1],total:k[2],memo:k[3],n:i};k[4].forEach(function(p){n++;l.parts["p"+n]={m:im,f:p[0],p:p[1],q:p[2],n:n};if(done)(l.st=l.st||{})["p"+n]={k:"ok",q:p[2],p:p[1],ev:1,why:"",memo:"",at:at(d,done,(n*7)%60),by:"",co:co||CO[0]}});if(done)(l.rc=l.rc||{})[im]={q:k[2],at:at(d,done,5),by:""}});
+    L[id]=l;return id;
+  }
+  if(long){
+    var KD={s1:[["石膏ボード 12.5mm 3×6","枚",200],["軽鉄スタッド 65 L=3000","本",300],["グラスウール 50mm","梱包",30]],s2:[["スパイラルダクト 300φ","本",20],["塩ビ管 VP50","束",10]],s3:[["ケーブルラック W400","本",30],["照明器具","箱",40]],s4:[["鋼製ドア枠","組",16],["ドア本体","枚",16]],s5:[["OAフロア 500角","枚",400],["接着剤","缶",12]],s6:[["塗料 18L","缶",24],["養生シート","巻",20]]},
+      PL={s1:"EV1前",s2:"コア",s3:"廊下",s4:"EV2前",s5:"北側",s6:"北側"},WK=[[],["s1","s2"],["s1","s3"],["s4"],["s1","s2","s5"],["s3"],["s1","s6"]],i,d,w;
+    for(i=45;i>=2;i--){d=yjAdd(t,-i);w=yjPd(d).getDay();WK[w].forEach(function(v,j){var top=33-Math.floor(i/4),id=add(d,v,["21:00","22:30","23:30"][j],"4t平車",KD[v].map(function(k){return [k[0],k[1],k[2]*3,"",fl([top,top-1,top-2],PL[v],k[2])]}),22+(j?1:0),CO[w%2]);
+      if(i%11===3&&!j){var x=L[id].st.p2;x.k="diff";x.q=Math.round(x.q*.9);x.why="数が足りない"}if(i%13===5&&!j)L[id].rc.k1.q-=2;if(i>6)L[id].ack={p2:at(yjAdd(d,1),9,0),rc_k1:at(yjAdd(d,1),9,0)}})}
+    /* それより前の月は、締めた回数だけ */
+    for(d=yjMonthsBack(t.slice(0,7),6)[0]+"-01";d<yjAdd(t,-45);d=yjAdd(d,1)){w=yjPd(d).getDay();if(!WK[w].length||(+d.slice(8)%9===4))continue;
+      var r={v:{},c:{}},dn=0;WK[w].forEach(function(v){var j=KD[v].length*3;r.v[v]={nm:V[v].name,n:1,car:1,k:KD[v].length,j:j,dn:j,df:+d.slice(8)%10===7?1:0,sh:0};dn+=j});r.c[CO[w%2]]={dn:dn,v:WK[w].reduce(function(o,v){o[v]=1;return o},{})};
+      var mm=d.slice(0,7);R[mm]=R[mm]||{d:{}};R[mm].d[d]=r}
+  }
+  var a0=add(y,"s1","21:00","4tユニック",[["石膏ボード 12.5mm 3×6","枚",600,"平置きでお願いします",[[33,"EV1前",200],[32,"EV1前",200],[31,"北側",200]]],["グラスウール 50mm","梱包",90,"",[[33,"EV1前",30],[32,"EV1前",30],[31,"北側",30]]]],22),
+    b0=add(y,"s2","22:00","2t平車",[["塩ビ管 VP50","束",30,"",[[26,"コア",10],[25,"コア",10],[24,"コア",10]]]],23);
+  if(long)delete L[b0].st.p3;/* 記録もれの見本 */
+  var a1=add(t,"s1","21:00","4tユニック",[
+    ["石膏ボード 12.5mm 3×6","枚",800,"平置きでお願いします",fl([31,30,29],"EV1前",200).concat([[28,"北側",200]])],
+    ["軽鉄スタッド 65 L=3000","本",1200,"",fl([31,30,29],"EV1前",300)],
+    ["軽鉄ランナー 65 L=4000","本",240,"",fl([31,30,29],"EV1前",60).concat([[28,"北側",60]])],
+    ["ビス 3.5×32","箱",40,"",fl([31,30,29],"EV1前",10).concat([[28,"北側",10]])],
+    ["グラスウール 50mm","梱包",120,"ぬらさないでください",fl([31,30,29],"EV1前",30).concat([[28,"北側",30]])]]);
+  add(t,"s2","22:00","4t平車",[["スパイラルダクト 300φ","本",60,"へこみやすいので上に物を置かない",fl([24,23,22],"コア",20)],["塩ビ管 VP50","束",30,"",fl([24,23,22],"コア",10)],["つり金具・継手","箱",18,"",fl([24,23,22],"コア",6)]]);
+  add(t,"s3","23:00","2t平車",[["ケーブルラック W400","本",90,"",fl([29,28,27],"廊下",30)],["照明器具","箱",120,"われもの",fl([24,23,22],"EV3前",40)]]);
+  add(t,"s4","01:00","4tユニック",[["鋼製ドア枠","組",48,"立てたまま運んでください",fl([31,30,29],"EV2前",16)],["ドア本体","枚",48,"",fl([31,30,29],"EV2前",16)]]);
+  add(m,"s1","21:00","4tユニック",[["ロックウール吸音板","箱",300,"",fl([28,27,26],"EV1前",100)],["天井下地 Cバー","本",600,"",fl([28,27,26],"EV1前",200)]]);
+  N[t]={memo:"23時から28階の廊下で養生作業があります。廊下に台車を置かないでください。",at:at(t,9,0),sample:true};
+  return {vendors:V,loads:L,nights:N,rolls:R};
+}
+
+/* ==== 画面全体 ==== */
+/* 指で押しているあいだは描き直さない。離すまでのあいだに、ほかの端末の変更で行がずれて、となりの行を押してしまわないようにする。
+   OWN=自分の操作での描き直し。それ以外(ほかの端末の変更が届いたとき)は、画面のまん中の行が動かないように合わせる */
+var TOUCH=0,LATE=false,OWN=false,SCROLLED=0;
+function press(ev){if(ev.target.closest&&ev.target.closest(".stp"))return;TOUCH=Date.now()}
+function release(){setTimeout(function(){TOUCH=0;if(LATE){LATE=false;render()}},70)}
+function own(fn){return function(ev){TOUCH=0;LATE=false;OWN=true;try{return fn(ev)}finally{OWN=false}}}
+function render(){
+  if(!OWN&&TOUCH&&Date.now()-TOUCH<1500){LATE=true;return}
+  CFG=yjCfg(D.config);MEMO={};
+  var t=today();if(!ui.d||(ui.t0&&ui.t0!==t&&ui.d===ui.t0))ui.d=t;ui.t0=t;
+  if(ui.simple===null)ui.simple=!(window.matchMedia&&matchMedia("(pointer:fine) and (min-width:900px)").matches);
+  if(ui.ev>CFG.evn)ui.ev=1;
+  var r=role(),h="",el=function(i){return document.getElementById(i)},off=ENV.halt||!ENV.admin&&(!r||D.blocked[ENV.uid]),ready=!off&&(ENV.mode!=="db"||!!LOADED.loads),pv=!ENV.halt&&ENV.admin&&ui.as!=="admin",wide=!off&&(!ui.simple||r==="admin");
+  if(ENV.mode==="local")h+='<div class="try" id="try"><span>見本のデータです(この端末だけに保存)</span><button class="link" data-act="restart">'+(ui.confirm==="restart"?'もう一度押すと、見本に戻します':'最初からやり直す')+'</button></div>';
+  if(ENV.mode==="db"&&!ENV.halt){
+    if(PEND.n&&(!navigator.onLine||Date.now()-PEND.since>3500))h+='<div class="note"><span><b>未送信 '+PEND.n+'件</b> '+(navigator.onLine?'送信を待っています。':'電波がありません。')+'つながると自動で送ります。</span></div>';
+    if(BRAKE.on)h+='<div class="note bad"><span><b>この端末からの保存を止めました(書き込みが多すぎるため: '+esc(BRAKE.on)+')。</b>サーバーの1日の上限をみんなで使い切らないよう、自動で止めています。'+(/今日/.test(BRAKE.on)?'17時まで保存できません。急ぎのときは管理者に電話で連絡してください。':'アプリを開き直してください。続くときは管理者に連絡してください。')+'</span></div>';
+    if(NET.quota)h+='<div class="note bad"><span><b>サーバーの1日の利用の上限に達したため、今は保存できません。</b>毎日17時ごろに戻ります。急ぎのときは管理者に電話で連絡してください。</span></div>';
+  }
+  if(pv){var vs=vendorIds();h+='<div class="note pv" id="pv"><span>'+(ui.as==="vendor"?'<b>搬入業者ページを確認しています</b> '+(vs.length?'<select id="pvsel" data-f="vid" aria-label="表示する搬入業者">'+vs.map(function(id){return '<option value="'+esc(id)+'"'+(id===vidNow()?' selected':'')+'>'+esc(vname(id))+'</option>'}).join("")+'</select>':''):'<b>揚重業者ページを確認しています</b>')+'<br>ここでの入力も、実際に保存されます。</span><button class="btn" data-act="as" data-k="admin">管理画面に戻る</button></div>'}
+  if(ui.msg&&!D.blocked[ENV.uid]&&!ENV.halt)h+='<div class="note msg '+ui.kind+'" id="msg" role="status"><span>'+esc(ui.msg)+'</span></div>';
+  if(ENV.halt)h+='<section class="panel login"><h2>この画面は止めました</h2><p>同じ端末の別の画面(タブ)で、このアプリを開いたためです。入れた内容は、開いているほうの画面から送られます。</p><button class="big primary" data-act="reload">この画面で使う</button></section>';
+  else if(off)h+=regView();
+  else if(!ready)h+='<p class="empty">読み込み中…</p>';
+  else{if(ENV.admin&&!pv)h+='<div class="pvb" id="pvb"><button class="btn sm" data-act="as" data-k="vendor">搬入業者ページを確認</button><button class="btn sm" data-act="as" data-k="crew">揚重業者ページを確認</button></div>';
+    h+=r==="crew"?cView():r==="admin"?aView():vView()}
+  if(morphing){again=true;return}
+  /* 上の帯: 役割・メール・表示の切り替え(NRボックスと同じ並び) */
+  var rl=el("role");rl.hidden=off&&!r;rl.textContent=pv?(r==="crew"?"揚重業者":"搬入業者")+"(確認)":RNAME[r]||"";
+  var top=document.createElement("div");top.innerHTML=(ENV.mode==="db"?'<span>'+esc(ENV.email)+'</span><button data-act="logout">ログアウト</button><button data-act="reload">↻ 最新にする</button>':'<span>お試し版</span>')+(ready?'<button class="modebtn" data-act="simple">'+(ui.simple?'詳しく表示へ':'簡単表示へ')+'</button>':'');
+  var tl=el("tabs"),tb=el("tabbar"),keys=ready?tabKeys():[],cur=ready?tabNow():"",tw=document.createElement("div");
+  tw.innerHTML=keys.map(function(k){var n=k[0]==="home"?tasks().length:k[0]==="news"?newsCount(vidNow()):0;return '<button type="button" role="tab" id="tb-'+k[0]+'" data-act="tab" data-k="'+k[0]+'" aria-selected="'+(k[0]===cur)+'">'+k[1]+(n?'<span class="cnt">'+n+'</span>':'')+'</button>'}).join("");
+  var box=document.createElement("main");box.innerHTML=h;
+  /* 押した所が画面の同じ位置に残るよう、描き直しの前後でずれた分だけスクロールを戻す */
+  var an=ui.anchor&&el(ui.anchor),ce;
+  if(!an&&!OWN&&!ui.top&&!ui.jump&&Date.now()-SCROLLED>250){ce=document.elementFromPoint(window.innerWidth/2,window.innerHeight/2);an=ce&&ce.closest("#app [id]")}
+  var y=an?an.getBoundingClientRect().top:0,aid=an?an.id:"";
+  morphing=true;try{morphKids(el("acct"),top);tb.hidden=!keys.length;tl.classList.toggle("few",keys.length<5);morphKids(tl,tw);
+    Array.prototype.forEach.call(document.querySelectorAll("#top>.in,#tabbar>.in,#app"),function(x){x.classList.toggle("wide",wide)});morphKids(app,box)}finally{morphing=false}
+  if(aid){an=el(aid);if(an){var dy=an.getBoundingClientRect().top-y;if(Math.abs(dy)>1)window.scrollBy(0,dy)}}ui.anchor=null;
+  /* 横にすべらせるタブでは、いま開いているタブが見える位置にする */
+  var sel=el("tb-"+cur),th=tb.hidden?0:tb.offsetHeight;if(sel&&tl.scrollWidth>tl.clientWidth&&ui.tabSeen!==r+cur+ui.simple){ui.tabSeen=r+cur+ui.simple;tl.scrollLeft=Math.max(0,sel.offsetLeft-tl.offsetLeft-(tl.clientWidth-sel.offsetWidth)/2)}
+  document.documentElement.style.setProperty("--tabh",th+"px");
+  /* ページを替えたら、タブのすぐ下から見せる */
+  if(ui.top){ui.top=false;var ty=el("top").offsetHeight;if(window.pageYOffset>ty)window.scrollTo(0,ty)}
+  if(ui.jump){var j=el(ui.jump);if(j){ui.jump=null;window.scrollTo(0,j.getBoundingClientRect().top+window.pageYOffset-th-10)}}
+  /* カレンダーで日を押したとき、その夜の中身が画面の下に隠れていたら、少しだけ見えるように送る */
+  if(ui.peek){ui.peek=false;var pk=document.querySelector(".main>.col+.col");if(pk){var pt=pk.getBoundingClientRect().top;if(pt>window.innerHeight*.72)window.scrollBy({top:pt-window.innerHeight*.45,behavior:window.matchMedia&&matchMedia("(prefers-reduced-motion:reduce)").matches?"auto":"smooth"})}}
+  if(again){again=false;render()}
+}
+/* 画面の差し替えは、要素を作り直さずに中身だけ合わせる(NRボックスと同じ)。スクロール位置・フォーカス・入力中の値がそのまま残る */
+var morphing=false,again=false;
+function same(a,b){return a.nodeType===b.nodeType&&a.nodeName===b.nodeName&&(a.nodeType!==1||(a.id||"")===(b.id||""))}
+/* 押せる行には番号(id)を付けてある。指で押しているあいだにほかの端末の変更が届いて描き直しても、押した部品が別の行に化けないようにするため */
+function strong(a,b){return !!a&&!!b&&a.nodeType===1&&same(a,b)&&(!!a.id||(a.getAttribute("class")||"")===(b.getAttribute("class")||""))}
+function morphKids(a,b){
+  var bn=Array.prototype.slice.call(b.childNodes),i;
+  for(i=0;i<bn.length;i++){var an=a.childNodes[i],nn=bn[i];
+    /* なくなった部品は、先に取り除く。うしろの部品を作り直したり動かしたりすると、入力中の欄から外れてしまうため */
+    if(an&&nn.nodeType===1&&!strong(an,nn)){for(var g=1;g<5;g++)if(strong(a.childNodes[i+g],nn)){var later=false;for(var u=0;u<g;u++)for(var w=1;w<5;w++)if(strong(a.childNodes[i+u],bn[i+w]))later=true;
+      if(!later){while(g--)a.removeChild(a.childNodes[i]);an=a.childNodes[i]}break}}
+    if(!an)a.appendChild(nn);
+    else if(same(an,nn)&&(an.nodeType!==1||strong(an,nn)||!strong(an,bn[i+1])))morphNode(an,nn);
+    else if(bn[i+1]&&strong(an,bn[i+1]))a.insertBefore(nn,an);
+    else{var mv=null;for(var j=i+1;j<Math.min(a.childNodes.length,i+6);j++)if(strong(a.childNodes[j],nn)){mv=a.childNodes[j];break}
+      if(mv){a.insertBefore(mv,an);morphNode(mv,nn)}else if(same(an,nn))morphNode(an,nn);else a.replaceChild(nn,an)}}
+  while(a.childNodes.length>bn.length)a.removeChild(a.lastChild);
+}
+function morphNode(a,b){
+  if(a.nodeType!==1){if(a.nodeValue!==b.nodeValue)a.nodeValue=b.nodeValue;return}
+  var i,at,tag=a.nodeName,keep=b.hasAttribute("data-keep")||(a===document.activeElement&&/^(INPUT|TEXTAREA|SELECT)$/.test(tag));
+  for(i=a.attributes.length-1;i>=0;i--){at=a.attributes[i].name;if(!b.hasAttribute(at))a.removeAttribute(at)}
+  for(i=0;i<b.attributes.length;i++){at=b.attributes[i];if(a.getAttribute(at.name)!==at.value&&!(keep&&at.name==="value"))a.setAttribute(at.name,at.value)}
+  if(tag==="TEXTAREA"){if(!keep&&a.value!==b.value)a.value=b.value;return}
+  var sel=null,was=null;
+  if(tag==="SELECT"){var so=b.querySelector("option[selected]")||b.querySelector("option");sel=so?so.value:"";was=a.value}
+  morphKids(a,b);
+  if(tag==="SELECT"){var v=keep?was:sel;if(a.value!==v)a.value=v;return}
+  if(tag==="INPUT"&&a.type==="checkbox"){a.checked=b.hasAttribute("checked");return}
+  if(!keep&&tag==="INPUT"&&a.type!=="file"){var w=b.getAttribute("value")||"";if(a.value!==w)a.value=w}
+}
+
+/* ==== 操作 ==== */
+var TWICE=["save","del","grpok","vdel","block","restart","sampleoff","itdel","sgdel"];
+function twice(k){if(ui.confirm===k){ui.confirm="";return true}ui.confirm=k;return false}
+function findGroup(k){var g=null;yjFloors(D.loads,loadIds(ui.d),CFG).forEach(function(F){F.spots.forEach(function(S){S.groups.forEach(function(G){if(F.f+"|"+S.p+"|"+G.vid===k)g=G})})});return g}
+function onClick(ev){
+  var b=ev.target.closest("[data-act]");if(!b||b.disabled)return;
+  var act=b.getAttribute("data-act"),id=b.getAttribute("data-id"),pid=b.getAttribute("data-pid"),k=b.getAttribute("data-k"),m=b.getAttribute("data-m"),f=yjNum(b.getAttribute("data-f")),li=b.closest(".flr"),e=ui.ed;
+  if(TWICE.indexOf(act)<0)ui.confirm="";ui.msg="";
+  if(act==="as"){ui.as=k;ui.dif=null;ui.open=null;ui.top=true;keepUi()}
+  else if(act==="date"){ui.d=b.getAttribute("data-d");ui.open=null;ui.dif=null;need(ui.d)}
+  else if(act==="tab"){goTab(k);ui.dif=null;keepUi()}
+  else if(act==="simple"){ui.simple=!ui.simple;ui.top=true;keepUi()}
+  else if(act==="reload"){location.reload();return}
+  else if(act==="jump")ui.jump=k;
+  /* カレンダー */
+  else if(act==="mon"){var mc=ui.month||ui.d.slice(0,7);ui.month=k==="0"?null:yjDs(new Date(+mc.slice(0,4),+mc.slice(5,7)-1+Number(k),1,12)).slice(0,7);if(k==="0")ui.d=today();else{needRolls([ui.month]);if(role()==="vendor")need(ui.month+"-01")}}
+  else if(act==="cday"){ui.d=b.getAttribute("data-d");ui.month=ui.d.slice(0,7);ui.open=null;ui.dif=null;ui.peek=true;need(ui.d)}
+  else if(act==="goin"){ui.d=b.getAttribute("data-d");if(k!=="see"){if(!e||!edUsed(e).length)ui.ed=newDraft(ui.d);else say("入力の途中の搬入があります。先に「揚重業者に渡す」か「もどる」を押してください。","bad")}goTab("vin");keepUi();keepDraft()}
+  else if(act==="sgo"){var sd=b.getAttribute("data-d");if(sd){ui.d=sd;ui.month=null;need(sd)}if(k==="cal"&&sd)ui.peek=true;goTab(k);if(b.getAttribute("data-j")){ui.top=false;ui.jump=b.getAttribute("data-j")}keepUi()}
+  else if(act==="fix"){ui.as="crew";ui.tabs.crew="floor";ui.open=null;ui.top=true;keepUi()}
+  /* 階マップ・集計・棚卸し */
+  else if(act==="mapm"){ui.mapMode=k;ui.mo=null;keepUi()}
+  else if(act==="mapf"){ui.mo=ui.mo===f?null:f}
+  else if(act==="csv"){csv(k);return}
+  else if(act==="stock"){takeStock(id)}
+  else if(act==="xo")ui.xo[k]=b.getAttribute("data-on")!=="1";
+  /* 搬入業者 */
+  else if(act==="new"){ui.ed=newDraft(ui.d);ui.top=true;keepDraft()}
+  else if(act==="edit"||act==="copy"){
+    if(e&&edUsed(e).length&&tabNow()!=="vin"){say("入力の途中の搬入があります。先に「揚重業者に渡す」か「もどる」を押してください。","bad");goTab("vin")}
+    else{ui.ed=draftFrom(id,act==="copy"?ui.d:"");goTab("vin")}keepDraft()}
+  else if(act==="back"){ui.ed=null;ui.top=true;keepDraft()}
+  else if(act==="del"){if(twice("del-"+id)){var g=D.loads[id];if(g&&(Object.keys(g.rc||{}).length||Object.keys(g.st||{}).length))say("揚重業者がもう作業を始めているので、消せません。","bad");else setLoad(id,null)}}
+  else if(act==="ack"){if(!id)patch("stock",vidNow(),{nw:one(k,{$op:"del"})});else if(yjIssues(D.loads[id]).some(function(x){return x.key===k}))setLoad(id,{ack:one(k,nowIso())})}
+  else if(act==="itopen"){e.open=m;keepDraft()}
+  else if(act==="itadd"){var em=e.items.filter(function(i){return !i.name.trim()&&!yjNum(i.total)})[0];if(!em){em=blank();e.items.push(em)}e.open=em.m;ui.focus="in-"+em.m;keepDraft()}
+  else if(act==="itrec"){var it=blank({name:b.getAttribute("data-n"),unit:b.getAttribute("data-u"),memo:k}),bl=e.items.filter(function(i){return !i.name.trim()&&!yjNum(i.total)})[0];if(bl)e.items[e.items.indexOf(bl)]=it;else e.items.push(it);e.open=it.m;ui.focus="it-"+it.m;keepDraft()}
+  else if(act==="itdel"){if(twice("it-"+m)){e.items=e.items.filter(function(i){return i.m!==m});e.parts=e.parts.filter(function(p){return p.m!==m});if(!e.items.length)e.items.push(blank());e.open=e.items.length===1?e.items[0].m:"";keepDraft()}}
+  else if(act==="paste"){e.paste="";ui.focus="e-paste"}
+  else if(act==="pasteoff"){e.paste=null;keepDraft()}
+  else if(act==="pasteok"){var pr=yjParseList(e.paste||"",CFG.units);e.items=e.items.filter(function(i){return i.name.trim()||yjNum(i.total)||edParts(e,i.m).length});pr.forEach(function(x){e.items.push(blank(x))});e.paste=null;e.open="";keepDraft()}
+  else if(act==="aplace"){var a=e.add;if(b.getAttribute("data-own")){a.own=true;a.p="";ui.focus="a-p"}else{a.own=false;a.p=b.getAttribute("data-p")}keepDraft()}
+  else if(act==="even"){var z=e.items.filter(function(i){return i.m===m})[0],fl=addFloors()||[];if(e.add.ev[m]){delete e.add.ev[m];e.add.q[m]=""}else if(z&&fl.length){e.add.ev[m]=true;e.add.q[m]=String(yjSplit(edLeft(e,z),fl.length)[0])}keepDraft()}
+  else if(act==="rowadd"){addRows(false);keepDraft()}
+  else if(act==="roweven"){addRows(true);keepDraft()}
+  else if(act==="sgopen")e.go[k]=b.getAttribute("data-on")!=="1";
+  else if(act==="rowdel"){e.parts=e.parts.filter(function(p){return p.id!==id});keepDraft()}
+  else if(act==="sgdel"){if(twice("sg-"+k)){e.parts=e.parts.filter(function(p){return p.f+"|"+p.p!==k});keepDraft()}}
+  else if(act==="save")saveDraft();
+  /* 揚重業者 */
+  else if(act==="ev"){ui.ev=yjNum(b.getAttribute("data-ev"));keepUi()}
+  else if(act==="floor"){ui.open=ui.open===f?0:f;ui.dif=null;ui.anchor="f-"+f}
+  else if(act==="next"){ui.open=f;ui.dif=null;ui.jump="f-"+f}
+  else if(act==="ok"){if(li)ui.anchor=li.id;ui.dif=null;mark([{id:id,pid:pid}])}
+  else if(act==="undo")setLoad(id,{st:one(pid,{$op:"del"})});
+  else if(act==="grpok"){if(twice("g-"+k)){if(li)ui.anchor=li.id;ui.dif=null;var G=findGroup(k);if(G)mark(G.items.filter(function(x){return !x.st}))}}
+  else if(act==="dif"){var l1=D.loads[id],rm=pid.indexOf("rc_")===0?pid.slice(3):"",p1=rm?null:yjParts(l1).filter(function(p){return p.id===pid})[0];ui.dif={id:id,pid:pid,q:p1?p1.q:yjNum(l1.items[rm].total),p:p1?p1.p:"",own:false,why:"",memo:""}}
+  else if(act==="difoff")ui.dif=null;
+  else if(act==="xplace"){if(b.getAttribute("data-own")){ui.dif.own=true;ui.dif.p="";ui.focus="d-p"}else{ui.dif.own=false;ui.dif.p=b.getAttribute("data-p")}}
+  else if(act==="xwhy")ui.dif.why=ui.dif.why===k?"":k;
+  else if(act==="xsend"){var x=ui.dif,l2=D.loads[x.id],p3=l2&&yjParts(l2).filter(function(p){return p.id===x.pid})[0];
+    if(!p3)say("この行き先は、搬入業者が変えたのでなくなりました。","bad");
+    else{var np=x.p.trim()||p3.p,nq=yjNum(x.q),dd=nq!==p3.q||np!==p3.p||x.why||x.memo.trim();mark([{id:x.id,pid:x.pid,o:{k:dd?"diff":"ok",q:nq,p:np,why:x.why,memo:x.memo.trim()}}])}ui.dif=null}
+  else if(act==="rcall"){var l3=D.loads[id],rs={};yjItems(l3).forEach(function(i){if(!(l3.rc||{})[i.id])rs[i.id]=Object.assign({q:i.total},stamp())});setLoad(id,{rc:rs});ui.dif=null}
+  else if(act==="rcsend"){if(D.loads[ui.dif.id])setLoad(ui.dif.id,{rc:one(ui.dif.pid.slice(3),Object.assign({q:yjNum(ui.dif.q)},stamp()))});ui.dif=null}
+  else if(act==="rcundo")setLoad(id,{rc:one(m,{$op:"del"})});
+  else if(act==="cack"){var sn=load(SEEN)||{};sn[id]=(D.loads[id].log||[]).length;store(SEEN,sn);if(sn[id])setLoad(id,{cack:stamp()})}
+  /* 管理者 */
+  else if(act==="copytext"){var tx=yjText(D.loads,loadIds(ui.d),CFG,fmtLong(ui.d)+"の夜"),done=function(ok){say(ok?"揚重表をコピーしました。LINEやメールに貼り付けてください。":"コピーできませんでした。もう一度押してください。",ok?"ok":"bad");ui.top=true;render()};
+    try{navigator.clipboard.writeText(tx).then(function(){done(true)},function(){done(false)})}catch(er){done(false)}return}
+  else if(act==="vadd"){var nm=val("nv-n");if(!nm)say("会社名を入れてください。","bad");else{put("vendors","m"+rid(),{name:nm.slice(0,40),tel:val("nv-t"),manual:true,at:nowIso()});["nv-n","nv-t"].forEach(function(i){document.getElementById(i).value=""});say(nm+"を足しました。「業者入力」で選ぶと、代わりに入力できます。");ui.top=true}}
+  else if(act==="vdel"){if(twice("v-"+id)){Object.keys(D.people).forEach(function(u){if(D.people[u].vid===id)remove("people",u)});remove("vendors",id)}}
+  else if(act==="block"){if(D.blocked[id])remove("blocked",id);else if(twice("b-"+id))put("blocked",id,{at:nowIso()})}
+  else if(act==="nrcfg"){ENV.db.nrConfig().then(function(c){if(!c){say("NRボックスの設定が見つかりませんでした。","bad");render();return}var n=clone(D.config||{});["fmin","fmax","evn","ev","ns"].forEach(function(q){if(c[q]!==undefined)n[q]=c[q]});putCfg(n);say("NRボックスの階とEVの設定を写しました。");ui.top=true;render()},function(){say("NRボックスの設定を読めませんでした。","bad");render()});return}
+  else if(act==="sampleon"){var sm=sample();["vendors","loads","nights"].forEach(function(c){Object.keys(sm[c]).forEach(function(i){if(c!=="nights"||!D.nights[i])put(c,i,sm[c][i])})})}
+  else if(act==="sampleoff"){if(twice("soff"))["loads","nights","vendors"].forEach(function(c){Object.keys(D[c]).forEach(function(i){var o=D[c][i];if(o.sample||(c==="loads"&&(D.vendors[o.vid]||{}).sample)){if(c==="loads")setLoad(i,null);else{remove(c,i);if(D.stock[i])remove("stock",i)}}})})}
+  else if(act==="restart"){if(twice("restart")){[KEY,DRAFT,SEEN].forEach(function(q){store(q,null)});Object.keys(D).forEach(function(q){D[q]={}});ui.ed=null;ui.dif=null;ui.open=null;ui.d=null;ui.month=null;ui.rm=null;ui.stv=null;ui.vid=null;ui.mo=null;ui.xo={};ui.as="admin";ui.tabs={admin:"home",vendor:"plan",crew:"floor"};keepUi();SETTLE.day="";seed().then(function(){say("見本に戻しました。");ui.top=true;render()});return}}
+  /* 登録・ログイン */
+  else if(act==="rrole")ui.reg.role=k;
+  else if(act==="rjoin")ui.reg.join=!!k;
+  else if(act==="regsend"){register();return}
+  else if(act==="verify"){window.YJ_ACCOUNT.verify().then(function(){say("確認メールを送りました。リンクを押してから、この画面を開き直してください。");render()},function(){say("確認メールを送れませんでした。しばらくしてから、もう一度押してください。","bad");render()});return}
+  else if(act==="logout"){if(window.YJ_ACCOUNT)window.YJ_ACCOUNT.logout();return}
+  render();
+  if(ui.focus){var fe=document.getElementById(ui.focus);ui.focus=null;if(fe)fe.focus()}
+}
+/* 打っている途中の値は ui.ed / ui.dif に入れ、「のこり」だけをすぐ描き直す(入力中の欄は書き換えない) */
+function onInput(ev){
+  var el=ev.target,g=function(n){return el.getAttribute(n)},e=ui.ed,x;
+  if(e&&(x=g("data-i"))){e.items.forEach(function(i){if(i.m===g("data-m"))i[x]=el.value})}
+  else if(e&&(x=g("data-aq"))){e.add.q[x]=el.value;delete e.add.ev[x]}
+  else if(e&&(x=g("data-q")))e.parts.forEach(function(p){if(p.id===x)p.q=yjNum(el.value)});
+  else if(e&&(x=g("data-a"))){e.add[x]=el.value;if(x!=="p")Object.keys(e.add.ev).forEach(function(m){var i=e.items.filter(function(z){return z.m===m})[0],fl=addFloors()||[];if(i&&fl.length&&edLeft(e,i)>=fl.length)e.add.q[m]=String(yjSplit(edLeft(e,i),fl.length)[0]);else{delete e.add.ev[m];e.add.q[m]=""}})}
+  else if(e&&(x=g("data-e")))e[x]=el.value;
+  else if(ui.dif&&(x=g("data-x")))ui.dif[x]=el.value;
+  else return;
+  ui.confirm="";if(ui.ed)keepDraft();render();
+}
+function onChange(ev){
+  var el=ev.target,f=el.getAttribute("data-f"),k=el.getAttribute("data-k"),c;if(!f)return;
+  if(f==="date"){if(/^\d{4}-\d{2}-\d{2}$/.test(el.value)){ui.d=el.value;ui.open=null;el.value="";el.blur();need(ui.d)}}
+  else if(f==="mapv")ui.mapVen=el.value;
+  else if(f==="mapo"){ui.mapOnly=el.checked;keepUi()}
+  else if(f==="rm"){if(/^\d{4}-\d{2}$/.test(el.value))ui.rm=el.value;el.blur()}
+  else if(f==="stv")ui.stv=el.value;
+  else if(f==="vid"){ui.vid=el.value;keepUi()}
+  else if(f==="vtel")patch("vendors",vidNow(),{tel:el.value.trim().slice(0,20)});
+  else if(f==="ntm")patch("nights",ui.d,{memo:el.value.trim().slice(0,400),at:nowIso()});
+  else{c=clone(D.config||{});var e=el.getAttribute("data-e");
+    if(f==="cfg"){c[k]=k==="dayStart"?Math.min(12,yjNum(el.value)):yjNum(el.value)||CFG[k]}
+    else if(f==="evr"){c.ev=c.ev||{};var r=CFG.ev[e].slice();r[Number(k)]=yjNum(el.value)||r[Number(k)];c.ev[e]=r}
+    else if(f==="ns"){c.ns=c.ns||{};c.ns[e]=el.value.trim().slice(0,200)}
+    else if(f==="plist")c.places=yjList(el.value,[]);
+    else if(f==="ulist")c.units=yjList(el.value,[]);
+    putCfg(c);el.blur()}
+  render();
+}
+/* 名前 → 総数 → 次の種類 と、Enter(スマホの「次へ」)で進める */
+function onKey(ev){
+  if(ev.key!=="Enter"||ev.isComposing||!ui.ed)return;var i=ev.target.getAttribute("data-i"),m=ev.target.getAttribute("data-m");
+  if(i==="name"){ev.preventDefault();var t=document.getElementById("it-"+m);if(t)t.focus()}
+  else if(i==="total"){ev.preventDefault();var b=document.querySelector('[data-act="itadd"]');if(b)b.click()}
+}
+function keepUi(){var o={};KEEPUI.forEach(function(k){o[k]=ui[k]});store(PREF,o)}
+/* −/＋: 押した瞬間に1つ動かし、0.4秒押し続けると連続で動かす(NRボックスと同じ) */
+var hold=null;
+function stepBy(b){var i=b.parentNode.querySelector("input"),v=yjNum(i.value)+Number(b.getAttribute("data-step"));i.value=String(Math.max(0,v));i.dispatchEvent(new Event("input",{bubbles:true}))}
+function holdEnd(){if(hold){clearTimeout(hold.t);clearInterval(hold.iv);hold=null}}
+app.addEventListener("pointerdown",function(ev){var b=ev.target.closest(".stp");if(!b)return;ev.preventDefault();holdEnd();stepBy(b);hold={t:setTimeout(function(){if(hold)hold.iv=setInterval(function(){stepBy(b)},90)},420)}});
+["pointerup","pointercancel","blur"].forEach(function(t){window.addEventListener(t,holdEnd)});
+document.body.addEventListener("click",function(ev){var b=ev.target.closest(".stp");if(b){if(ev.detail===0)stepBy(b);return}own(onClick)(ev)});
+app.addEventListener("input",own(onInput));app.addEventListener("change",own(onChange));document.addEventListener("keydown",own(onKey));
+document.addEventListener("pointerdown",press,true);["pointerup","pointercancel"].forEach(function(t){document.addEventListener(t,release,true)});
+window.addEventListener("scroll",function(){SCROLLED=Date.now()},{passive:true});
+/* 裏に回したまま日付が変わったとき、戻ったら今夜の表示に合わせる */
+document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible"){render();settle()}});
+window.addEventListener("online",render);window.addEventListener("offline",render);
+
+/* ==== 起動 ==== */
+/* ---- 締め ---- まだ締めていない古い夜を1晩ずつまとめる(管理者が開いたときに行う。1日1回)。
+   締めるのは、その夜の2日後の正午をすぎてから。電波がなくて遅れて届く記録も、それまでは受け取れる(ルール yjOpen と同じ 51時間) */
+var SETTLE={run:false,day:"",hold:false};
+function settleTo(){return new Date(Date.now()-51*36e5).toISOString().slice(0,10)}
+async function settle(until){
+  var to=until||settleTo(),from=lastDay(),db=ENV.mode==="db";
+  if(!ENV.admin||ENV.halt||SETTLE.run||SETTLE.day>=to||(db&&(!LOADED.rolls||!navigator.onLine)))return;
+  if(from>=to){SETTLE.day=to;return}
+  SETTLE.run=true;SETTLE.hold=true;
+  try{
+    var ls=db?await ENV.db.before(yjAdd(to,1)):D.loads,by={},ds,i;
+    Object.keys(ls).forEach(function(id){var l=ls[id];if(db&&l.sample&&l.d<=to){remove("loads",id);return}/* 本番に入れた見本は、集計に入れずに消す */
+      if(l&&l.items&&l.d>from&&l.d<=to)(by[l.d]=by[l.d]||{})[id]=l});ds=Object.keys(by).sort();
+    for(i=0;i<ds.length;i++)await settleNight(ds[i],by[ds[i]]);
+    if(ds[ds.length-1]!==to)await txn(["rolls/last"],function(g){return ((g["rolls/last"]||{}).d||"")>=to?null:[["rolls/last",{d:to}]]});
+    if(db)Object.keys(D.nights).filter(function(d){return d<yjAdd(to,-12)}).forEach(function(d){remove("nights",d)});/* 古い案内を片づける */
+    SETTLE.day=to;
+  }catch(e){/* 電波が切れたときなど。次に開いたときにやり直す */}
+  SETTLE.run=false;SETTLE.hold=false;persist();render();
+}
+function settleNight(d,ls){
+  var ps={};Object.keys(ls).forEach(function(i){ps["stock/"+ls[i].vid]=1});
+  return txn(["rolls/last"].concat(Object.keys(ps)),function(g){var w=yjSettle(d,ls,g,ENV.mode==="db",Date.now());return w&&w.filter(function(x){return x[0].indexOf("vendors/")||D.vendors[x[0].slice(8)]})/* 消した業者を作り直さない */});
+}
+/* ---- 見るときだけ読むもの(本番だけ) ----
+   サーバーは「いつも読む入れ物」を端から端まで読んで数えるので、締めた夜の記録は別の入れ物(old)に移し、IDを指定して1件ずつ読む */
+function gotOld(d,v){return !!(FETCHED[d+"_"+v]||{}).ok}
+function fetchOld(d,vids){
+  if(ENV.mode!=="db")return Promise.resolve();
+  return Promise.all(vids.map(function(v){var k=d+"_"+v,x=FETCHED[k];if(x)return x.p;x=FETCHED[k]={ok:false};
+    return x.p=ENV.db.many(["old/"+k]).then(function(r){x.ok=true;var l=(r[0]||{}).l||{};Object.keys(l).forEach(function(id){if(!D.loads[id]){D.loads[id]=l[id];OLDL[id]=1}});soon()},
+      /* 読めなかったときは、30秒は読み直さない(画面を描き直すたびに読みに行って、1日の上限を使い切らないように)。もう無い文書(権限なしと返る)は、空として扱う */
+      function(e){if(e&&e.code==="permission-denied"){x.ok=true;soon();return}setTimeout(function(){if(FETCHED[k]===x)delete FETCHED[k]},30000);if(role()!=="vendor"||tabNow()==="cal")say("古い記録を読み込めませんでした。電波の良い所で、少し待ってからもう一度押してください。","bad");soon();throw e})}));
+}
+function need(d){
+  if(ENV.mode!=="db"||!d||!LOADED.loads)return;
+  var no=function(){};if(role()==="vendor"){var v=vidNow();if(histOf(v)[d])fetchOld(d,[v]).catch(no);return}
+  if(d<=lastDay())rollDoc(d.slice(0,7)).then(function(){var r=rollOf(d);if(r)return fetchOld(d,Object.keys(r.v||{}))}).catch(no);
+}
+/* 月ごとの回数。rolls/last の v が変わったら(だれかが締めた・直した)、もう一度読む */
+var RP={};
+function rollDoc(m){
+  if(ENV.mode!=="db"||!LOADED.rolls)return Promise.resolve();
+  var ver=(D.rolls.last||{}).v||0,x=RP[m];if(x&&x.v===ver)return x.p;
+  x=RP[m]={v:ver,ok:!!(x&&x.ok)};
+  x.p=ENV.db.doc("rolls/"+m).get().then(function(r){x.ok=true;if(r)D.rolls[m]=r;else delete D.rolls[m];soon()},function(){setTimeout(function(){if(RP[m]===x)delete RP[m]},30000)});return x.p;
+}
+function needRolls(ms){if(ENV.mode==="db"&&(ENV.admin||(person()||{}).role==="crew"))ms.forEach(rollDoc)}
+var NEED={stock:false},needStock=function(){};
+
+async function seed(){
+  var s=sample(true),t=today();Object.keys(D).forEach(function(k){D[k]=s[k]||{}});
+  /* 9日前までに置いた分は、棚卸しで使い切ったことにする(建具と塗装は、しばらく棚卸しをしていない見本) */
+  await settle(yjAdd(t,-9));
+  Object.keys(D.vendors).forEach(function(v,i){D.vendors[v].tana=yjAdd(t,v==="s4"||v==="s6"?-34:-9);var x=D.stock[v],l=x?yjStockList(x.f):[],late=v==="s4"||v==="s6",d=yjAdd(t,late?-34:-9),it=l.slice(-6).map(function(z,n){return {f:z.f,n:z.n,u:z.u,a:z.q,b:n%4===i%4?Math.round(z.q*.85):z.q}});if(!x)return;
+    x.f=late?l.slice(0,3).reduce(function(o,z){(o[z.f]=o[z.f]||{})[z.k]={n:z.n,u:z.u,q:z.q,p:z.p,d:x.to};return o},{}):{};x.last=d;x.df=it.filter(function(z){return z.a!==z.b}).length;x.logs=[{d:d,at:d+"T04:00:00Z",by:"管理者",it:it}]});
+  SETTLE.day="";await settle();
+}
+function restore(hot){
+  var p=load(PREF)||{};KEEPUI.forEach(function(k){if(p[k]!==undefined&&p[k]!==null)ui[k]=k==="tabs"?Object.assign({},ui.tabs,p[k]):p[k]});if(!ENV.admin)ui.as="admin";
+  var dr=load(DRAFT);if(dr&&dr.ed&&dr.ed.items&&dr.ed.add&&dr.ed.d>=yjAdd(today(),-1)&&(ENV.admin?D.vendors[dr.vid]:dr.vid===vidNow())&&(!dr.ed.id||D.loads[dr.ed.id])){ui.ed=dr.ed;ui.ed.vid=dr.vid;ui.ed.go=ui.ed.go||{};delete ui.ed.ph;keepDraft()}
+  if(hot&&hot.ui&&hot.ui.v===3)HOT.forEach(function(k){if(hot.ui[k]!==undefined)ui[k]=hot.ui[k]});
+}
+var HOT=["as","simple","vid","d","tabs","month","rm","stv","mapMode","mapVen","mapOnly","mo","open","ev","ed","dif","xo"];
+async function boot(hot){
+  var rt=window.YJ_RUNTIME;
+  if(!rt){
+    OLD.forEach(function(k){store(k,null)});
+    try{indexedDB.deleteDatabase("yoju-photos")}catch(e){}/* 前の版で端末に残した写真を消す */
+    var o=load(KEY),ok=o&&o.vendors&&o.loads&&o.rolls&&o.stock;if(ok){Object.keys(D).forEach(function(k){if(o[k])D[k]=o[k]});["loads","nights"].forEach(function(c){Object.keys(D[c]).forEach(function(i){delete D[c][i].ph})});Object.keys(D.stock).forEach(function(v){if(D.vendors[v]&&!D.vendors[v].up){D.vendors[v].up=D.stock[v].to||"";D.vendors[v].tana=D.stock[v].last||""}});persist()}
+    if(!ok||Object.keys(D.loads).every(function(id){return D.loads[id].sample&&D.loads[id].d<today()}))await seed();else await settle();
+    CFG=yjCfg(D.config);restore(hot);render();
+  }else{
+    ENV.mode="db";ENV.db=rt.db;ENV.uid=rt.uid;ENV.email=rt.email||"";ENV.name=rt.name||"";ENV.admin=!!rt.admin;ui.as="admin";
+    render();subscribe();
+  }
+}
+/* 本番: いつも受け取るのは、まだ締めていない夜(昨日・今夜・この先)の搬入だけ。締めた夜は old に移っているので、入れ物は増え続けない。
+   回数(rolls)・在庫(stock)・締めた夜の中身(old)は、その画面を開いたときだけ読む */
+function subscribe(){
+  var started=false,err=function(e){say("データを読み込めませんでした("+((e&&e.code)||"error")+")。","bad");render()};
+  function coll(c,opt){ENV.db.collection(c).onSnapshot(function(s){var m={};s.docs.forEach(function(d){m[d.id]=d.data()});if(c==="loads")Object.keys(D.loads).forEach(function(k){if(!(k in m)&&OLDL[k])m[k]=D.loads[k]});D[c]=m;done(c)},err,opt)}
+  function single(c,id){ENV.db.doc(c+"/"+id).onSnapshot(function(s){if(c==="rolls"){if(s.exists)D.rolls[id]=s.data()}else D[c]=s.exists?one(id,s.data()):{};done(c)},err)}
+  needStock=function(){if(!NEED.stock&&ENV.admin){NEED.stock=true;coll("stock")}};
+  function done(c){LOADED[c]=true;
+    if(!started&&(ENV.admin||(LOADED.people&&LOADED.blocked&&person()&&!D.blocked[ENV.uid]))){started=true;var pr=person()||{};
+      ENV.db.doc("config/main").onSnapshot(function(s){D.config=s.exists?s.data():{};LOADED.config=true;render()},err);coll("nights");
+      if(ENV.admin||pr.role==="crew"){coll("vendors");coll("loads");single("rolls","last")}
+      else{single("vendors",pr.vid);single("stock",pr.vid);coll("loads",{vid:pr.vid})}}
+    if(LOADED.vendors&&LOADED.loads&&!ui.restored){ui.restored=true;restore()}
+    if(!ENV.admin&&LOADED.vendors&&!ui.healed&&!ui.reg.busy){ui.healed=true;var me=person()||{};if(me.role==="vendor"&&me.vid===ENV.uid&&!D.vendors[ENV.uid])makeCo(me.company,"").catch(function(){})}
+    if(ENV.admin&&LOADED.loads&&LOADED.rolls&&LOADED.vendors)settle();
+    render()}
+  if(ENV.admin){coll("people");coll("blocked");done("admin")}else{single("people",ENV.uid);single("blocked",ENV.uid)}
+}
+window.yjBoot=boot;window.yjHalt=function(){ENV.halt=true;TOUCH=0;render()};window.yjQuota=function(m){if(/resource[-_ ]exhausted|quota (limit )?exceeded/i.test(String(m||""))&&!NET.quota){NET.quota=true;render()}};
+window.yjState=function(){var o={v:3};HOT.forEach(function(k){o[k]=ui[k]});return {ui:o}};
+})();
+</script>
+<!-- 本番の接続 -->
+<script>
+/* ==== 設定 ====
+   firebase: NRボックス ラック調整と同じ Firebase(nr-rack)。NRボックスのアプリを使っている人は、同じメールアドレスとパスワードで入れる。
+   prefix: データは yoju_ で始まる入れ物に分けて保存する(NRボックスのデータには触れない)。
+   管理者かどうかはセキュリティルール(tools/make-rules.py の ADMINS)で決まる。このページにはメールアドレスを書かない */
+window.YJ_CONFIG={
+  firebase:{
+    apiKey:"AIzaSyAK0ib19J5UHi4-o_FO2zK7i1YsbQ-ezpc",
+    authDomain:"nr-rack.firebaseapp.com",
+    projectId:"nr-rack",
+    appId:"1:338070347446:web:b039162e8258a3aac75017"
+  },
+  databaseId:"default",
+  prefix:"yoju_"
+};
+</script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script type="module">
+import {initializeApp,onLog} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getAuth,onAuthStateChanged,updateCurrentUser,GoogleAuthProvider,signInWithPopup,signInWithEmailAndPassword,createUserWithEmailAndPassword,sendPasswordResetEmail,sendEmailVerification,signOut} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {initializeFirestore,terminate,collection,doc,onSnapshot,setDoc,deleteDoc,getDoc,getDocFromServer,getDocsFromServer,runTransaction,writeBatch,deleteField,query,where,documentId,persistentLocalCache,persistentSingleTabManager} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+var CFG=window.YJ_CONFIG,PFX=CFG.prefix,app=document.getElementById("app");
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+/* LINEなどのアプリの中の画面ではGoogleがログインを断るので、LINEは外のブラウザで開き直し、ほかは案内を出す(NRボックスと同じ) */
+var UA=navigator.userAgent||"",INAPP=/\bLine\/|FBAN|FBAV|Instagram|KAKAOTALK|MicroMessenger|; wv\)/i.test(UA);
+if(/\bLine\//i.test(UA)&&!/[?&]openExternalBrowser=1/.test(location.search))location.replace(location.pathname+(location.search?location.search+"&":"?")+"openExternalBrowser=1"+location.hash);
+/* サーバーの1日の上限に達すると、Firebase の部品はエラーを記録して待ち続ける。それを見つけて画面に出す */
+try{onLog(function(e){window.yjQuota(String((e&&e.message)||"")+" "+String(((e&&e.args)||[]).join(" ")))},{level:"error"})}catch(e){}
+/* NRボックスと同じサイトに置くので、Firebase の部品に別の名前(yoju)を付ける。同じ名前だと、端末に残すデータの入れ物が1つになり、
+   同じブラウザで両方を開いたときに、NRボックスの保存が届かなくなることがある。ログインも別々になる(下の nrLogin で、NRボックスの人のまま入れる) */
+var fb=initializeApp(CFG.firebase,"yoju"),auth=getAuth(fb),fs=openStore(fb),booted=false,nrUser=null;
+
+/* 同じ端末で2つ開くと、端末に残すデータがぶつかって保存が届かないことがある。あとから開いた画面だけを動かし、前の画面は止める。
+   送っていない入力は端末に残っていて、あとの画面が送る */
+var ME=Math.random().toString(36).slice(2),CH=null;
+try{CH=new BroadcastChannel("yoju-open");CH.onmessage=function(e){if(!booted||e.data===ME)return;CH.close();terminate(fs).catch(function(){});window.yjHalt()}}catch(e){}
+/* 裏にある画面は、表に出てから始める(ログインしただけで、裏の古い画面が動き出さないように) */
+function shown(){return new Promise(function(r){if(!document.hidden)return r();document.addEventListener("visibilitychange",function f(){if(document.hidden)return;document.removeEventListener("visibilitychange",f);r()})})}
+
+onAuthStateChanged(auth,async function(u){
+  if(!u){if(booted){location.reload();return}nrUser=await nrLogin();if(!auth.currentUser)showLogin();return}
+  if(booted)return;booted=true;app.innerHTML='<p class="empty">読み込み中…</p>';
+  await shown();if(CH)CH.postMessage(ME);
+  var admin=await adminCheck(u);
+  window.YJ_ACCOUNT={verified:!!u.emailVerified,verify:function(){return sendEmailVerification(auth.currentUser)},logout:function(){signOut(auth)}};
+  window.YJ_RUNTIME={db:makeDb(),uid:u.uid,email:u.email||"",name:u.displayName||"",admin:admin};
+  window.yjBoot();
+});
+/* 管理者だけが読める場所を読んでみて、読めれば管理者。電波がないときは、前に確かめた結果を使う */
+async function adminCheck(u){
+  var k="yoju-adm-"+u.uid,late=new Promise(function(r,j){setTimeout(function(){j({code:"unavailable"})},9000)});
+  for(var i=0;i<2;i++){
+    try{await Promise.race([getDocFromServer(doc(fs,PFX+"admin","check")),late]);keep(k,"1");return true}
+    catch(e){
+      if(e&&e.code==="permission-denied"){if(i===0&&u.emailVerified){try{await u.getIdToken(true)}catch(x){}continue}keep(k,"0");return false}
+      try{return localStorage.getItem(k)==="1"}catch(x){return false}
+    }
+  }
+  return false;
+}
+function keep(k,v){try{localStorage.setItem(k,v)}catch(e){}}
+/* このブラウザで NRボックスにログインしている人。いない・確かめられないときは null(ふつうのログイン画面になる) */
+function nrLogin(){
+  return Promise.race([(async function(){var a=getAuth(initializeApp(CFG.firebase));await a.authStateReady();return a.currentUser})(),new Promise(function(r){setTimeout(function(){r(null)},4000)})]).catch(function(){return null});
+}
+
+/* ログイン画面 */
+var mode="login",msg="",kind="";
+function showLogin(){
+  var reg=mode==="reg";
+  app.innerHTML='<section class="panel login"><h2>'+(reg?'新しくアカウントを作る':'ログイン')+'</h2><p class="hint">'+(reg?'アカウントを作ったあと、会社名を登録すると使えます。':'NRボックスのアプリを使っている方は、同じメールアドレスで入れます。はじめての方は「新規登録はこちら」から始めます。')+'</p>'
+    +(msg?'<div class="note '+kind+'"><span>'+esc(msg)+'</span></div>':'')
+    +(INAPP?'<div class="note"><span>LINEなどのアプリの中の画面では、Googleアカウントでのログインができません。メニューから「ブラウザで開く」を選ぶか、下のメールアドレスでログインしてください。</span></div>':'')
+    +(nrUser&&!reg?'<button class="big primary" id="lg-nr" type="button" style="line-height:1.4">NRボックスと同じ人で入る<small style="display:block;font-weight:400;overflow-wrap:anywhere">'+esc(nrUser.email)+'</small></button><div class="sep">ほかの人で入る</div>':'')
+    +'<button class="big" id="lg-google" type="button">Googleアカウントでログイン</button><div class="sep">またはメールアドレス</div>'
+    +'<label class="lbl">メールアドレス<input type="email" id="lg-email" autocomplete="email"></label><label class="lbl">パスワード'+(reg?'<small>6文字以上</small>':'')+'<input type="password" id="lg-pass" autocomplete="'+(reg?'new-password':'current-password')+'"></label>'
+    +'<button class="big primary" id="lg-go" type="button">'+(reg?'アカウントを作る':'ログイン')+'</button><div class="row" style="justify-content:space-between"><button class="link" id="lg-mode" type="button">'+(reg?'アカウントを持っている方はログイン':'新規登録はこちら')+'</button>'+(reg?'':'<button class="link" id="lg-reset" type="button">パスワードを忘れた</button>')+'</div></section>';
+  function on(id,f){var b=document.getElementById(id);if(b)b.onclick=f}
+  on("lg-nr",function(){this.disabled=true;updateCurrentUser(auth,nrUser).catch(function(e){nrUser=null;fail(e)})});
+  on("lg-google",function(){var pr=new GoogleAuthProvider(),b=this;pr.setCustomParameters({prompt:"select_account"});b.disabled=true;b.textContent="Googleのログイン画面を開いています…";
+    /* 90秒たっても入れないときは、止まったままにせず案内を出す(NRボックスと同じ) */
+    var tm=setTimeout(function(){if(!auth.currentUser)tell("Googleのログインが終わりませんでした。SafariやChromeで開き直すか、下のメールアドレスでログインしてください。","bad")},90000);
+    signInWithPopup(auth,pr).then(function(){clearTimeout(tm)},function(e){clearTimeout(tm);var c=(e&&e.code)||"";
+      if(c==="auth/popup-blocked"||c==="auth/operation-not-supported-in-this-environment"||c==="auth/web-storage-unsupported")tell("Googleのログイン画面を開けませんでした。ホーム画面のアイコンではなく、SafariやChromeで直接開くか、下のメールアドレスでログインしてください。","bad");else fail(e)})});
+  on("lg-mode",function(){mode=reg?"login":"reg";msg="";showLogin()});
+  on("lg-reset",function(){var em=v("lg-email");if(!em){tell("メールアドレスを入れてから押してください。","bad");return}sendPasswordResetEmail(auth,em).then(function(){tell("パスワード再設定のメールを送りました。","ok")},fail)});
+  on("lg-go",function(){var em=v("lg-email"),pw=document.getElementById("lg-pass").value;if(!em||!pw){tell("メールアドレスとパスワードを入れてください。","bad");return}
+    if(reg)createUserWithEmailAndPassword(auth,em,pw).then(function(c){return sendEmailVerification(c.user).catch(function(){})}).catch(fail);else signInWithEmailAndPassword(auth,em,pw).catch(fail)});
+}
+function v(id){return document.getElementById(id).value.trim()}
+function tell(m,k){var em=document.getElementById("lg-email"),x=em?em.value:"";msg=m;kind=k;showLogin();document.getElementById("lg-email").value=x}
+function fail(e){
+  var c=(e&&e.code)||"",m={"auth/invalid-credential":"メールアドレスかパスワードが違います。","auth/wrong-password":"メールアドレスかパスワードが違います。","auth/user-not-found":"このメールアドレスのアカウントはありません。",
+    "auth/email-already-in-use":"このメールアドレスは登録済みです。NRボックスのアプリと同じパスワードでログインしてください。","auth/weak-password":"パスワードは6文字以上にしてください。","auth/invalid-email":"メールアドレスの形が正しくありません。",
+    "auth/popup-closed-by-user":"ログインがキャンセルされました。","auth/cancelled-popup-request":"ログインがキャンセルされました。","auth/too-many-requests":"試した回数が多すぎます。しばらくしてからもう一度試してください。",
+    "auth/network-request-failed":"通信できませんでした。電波の良い所でもう一度押してください。","auth/unauthorized-domain":"このURLはFirebaseの承認済みドメインに入っていません。管理者に連絡してください。",
+    "auth/account-exists-with-different-credential":"このメールアドレスは、メールアドレスとパスワードで登録済みです。下からログインしてください。","auth/internal-error":"ログインできませんでした。ページを開き直して、もう一度試してください。"}[c];
+  tell(m||("ログインできませんでした("+c+")"),"bad");
+}
+
+function openStore(fb){
+  /* 読んだデータを端末に残す(電波がない所でも見られ、未送信の入力も残る)。残せないブラウザではメモリーだけで動く */
+  var o={ignoreUndefinedProperties:true,experimentalForceLongPolling:true};
+  try{return initializeFirestore(fb,Object.assign({localCache:persistentLocalCache({tabManager:persistentSingleTabManager({forceOwnership:true})})},o),CFG.databaseId)}
+  catch(e){return initializeFirestore(fb,o,CFG.databaseId)}
+}
+/* アプリの patch の「消す」を Firestore の値に変える */
+function fsVal(x){if(x&&typeof x==="object"&&!Array.isArray(x)){if(x.$op==="del")return deleteField();var o={};Object.keys(x).forEach(function(k){o[k]=fsVal(x[k])});return o}return x}
+/* 搬入材・夜ごとの回数・締めた夜の中身は、1件を1つの文字にまとめて保存する。行き先は数が多いので、さらに短く「搬入材|階|数|順|場所」にする */
+var PACK={loads:["items"],rolls:["d"],old:["l"]};
+function encPart(v){return [v.m,v.f,v.q,v.n||0,bar(v.p)].join("|")}
+function decPart(t){var a=String(t).split("|");return {m:a[0],f:Number(a[1])||0,q:Number(a[2])||0,n:Number(a[3])||0,p:a[4]||""}}
+function enc(c,x){var k=PACK[c]||[],o=fsVal(x);k.forEach(function(f){var m=x[f];if(!m||typeof m!=="object"||m.$op)return;Object.keys(m).forEach(function(i){if(m[i]&&typeof m[i]==="object"&&!m[i].$op)o[f][i]=JSON.stringify(m[i])})});
+  if(c==="loads"&&x.parts&&!x.parts.$op)Object.keys(x.parts).forEach(function(i){if(!x.parts[i].$op)o.parts[i]=encPart(x.parts[i])});return o}
+function dec(c,x){(PACK[c]||[]).forEach(function(f){var m=x[f];if(m&&typeof m==="object")Object.keys(m).forEach(function(i){if(typeof m[i]==="string")try{m[i]=JSON.parse(m[i])}catch(e){delete m[i]}})});
+  if(c==="loads"&&x.parts)Object.keys(x.parts).forEach(function(i){if(typeof x.parts[i]==="string")x.parts[i]=decPart(x.parts[i])});return x}
+/* 一部だけを書きかえるときに、空の入れ物を送らない(Firestore は、空の入れ物を「中身をぜんぶ消す」と受け取るため) */
+function prune(x){var o={};Object.keys(x).forEach(function(k){var v=x[k];if(v&&typeof v==="object"&&!Array.isArray(v)&&!v.$op){v=prune(v);if(!Object.keys(v).length)return}o[k]=v});return o}
+function colOf(p){return p.split("/")[0]}
+
+/* ---- 搬入(loads)は、2つの文書に分けて保存する ----
+   loads: 搬入業者が入れた内容(1台につき数回しか変わらない)   marks: 揚重業者の記録 st・rc・cack(一晩に何百回も変わる)
+   無料の範囲は「文書の大きさ × 書いた回数」「文書の大きさ × 見ている端末の数」で減るので、何度も変わるほうを小さい文書にする。
+   marks の1件は短い文字にする:  st = 種類(o=予定どおり, d=ちがう)|EV|時刻|だれ|数|場所|わけ|伝えたいこと   rc = 時刻|だれ|数   cack = 時刻|だれ
+   だれ は、w に1回だけ書いた「会社(タブ)名前」の記号 */
+var MK=["st","rc","cack"];
+function t36(s){return (Date.parse(s)||Date.now()).toString(36)}
+function t10(s){var n=parseInt(s,36);return isFinite(n)?new Date(n).toISOString():""}
+function bar(s){return String(s==null?"":s).replace(/\|/g,"｜")}
+function encMarks(p){
+  var o={},w={},n=0;
+  function wk(x){var s=(x.co||"")+"\t"+(x.by||""),h=5381,i;for(i=0;i<s.length;i++)h=((h*33)^s.charCodeAt(i))>>>0;var k="w"+h.toString(36);w[k]=s;n++;return k}
+  function each(f,fn){if(!p[f])return;o[f]={};Object.keys(p[f]).forEach(function(i){var v=p[f][i];o[f][i]=v.$op?deleteField():fn(v)})}
+  each("st",function(v){return [v.k==="diff"?"d":"o",v.ev||"",t36(v.at),wk(v),v.q===undefined||v.q===null?"":v.q,bar(v.p),bar(v.why),bar(v.memo)].join("|").replace(/\|+$/,"")});
+  each("rc",function(v){return [t36(v.at),wk(v),v.q].join("|")});
+  if(p.cack)o.cack=p.cack.$op?deleteField():[t36(p.cack.at),wk(p.cack)].join("|");
+  if(n)o.w=w;return o;
+}
+function decMarks(x){
+  var o={},w=x.w||{},y=function(k){var a=String(w[k]||"").split("\t");return {co:a[0]||"",by:a[1]||""}};
+  if(x.st){o.st={};Object.keys(x.st).forEach(function(i){var a=String(x.st[i]).split("|"),v=Object.assign({k:a[0]==="d"?"diff":"ok",ev:Number(a[1])||null,at:t10(a[2])},y(a[3]));if(a[4]!==undefined&&a[4]!=="")v.q=Number(a[4]);if(a[5])v.p=a[5];if(a[6])v.why=a[6];if(a[7])v.memo=a[7];o.st[i]=v})}
+  if(x.rc){o.rc={};Object.keys(x.rc).forEach(function(i){var a=String(x.rc[i]).split("|");o.rc[i]=Object.assign({at:t10(a[0]),q:Number(a[2])||0},y(a[1]))})}
+  if(x.cack){var a=String(x.cack).split("|");o.cack=Object.assign({at:t10(a[0])},y(a[1]))}
+  return o;
+}
+function pick(x,yes){var o={};Object.keys(x).forEach(function(k){if((MK.indexOf(k)>=0)===yes)o[k]=x[k]});return o}
+window.yjCodec={enc:encMarks,dec:decMarks,plan:function(x){return enc("loads",x)}};/* 試験用 */
+
+function makeDb(){
+  var ref=function(p){return doc(fs,PFX+p)},LD={},MD={};/* いま受け取っている loads と marks */
+  function gone(b,id){b.delete(ref("loads/"+id));if(MD[id])b.delete(ref("marks/"+id))}
+  /* 1つの搬入の書き込みを、内容と記録に分ける */
+  function putLoad(id,x,whole){
+    var a=pick(x,false),m=pick(x,true),b=writeBatch(fs),n=0,l=LD[id]||x;
+    if(whole){b.set(ref("loads/"+id),enc("loads",a));n++}else{a=prune(a);if(Object.keys(a).length){b.set(ref("loads/"+id),enc("loads",a),{merge:true});n++}}
+    m=prune(m);if(Object.keys(m).length){b.set(ref("marks/"+id),Object.assign({d:l.d||id.slice(0,10),vid:l.vid||""},encMarks(m)),{merge:true});n++}
+    return n?b.commit():Promise.resolve();
+  }
+  function maps(q,fn){return getDocsFromServer(q).then(function(s){var o={};s.docs.forEach(function(d){o[d.id]=fn(d.data())});return o})}
+  function both(A,B){var o={};Object.keys(A).forEach(function(i){o[i]=Object.assign({},A[i],B[i]||{})});return o}
+  return {
+    collection:function(c){return {onSnapshot:function(cb,err,opt){
+      function q(n){var r=collection(fs,PFX+n);return opt&&opt.vid?query(r,where("vid","==",opt.vid)):r}
+      if(c!=="loads")return onSnapshot(q(c),function(s){cb({docs:s.docs.map(function(d){return {id:d.id,data:function(){return dec(c,d.data())}}})})},err);
+      var A=null,B=null;function out(){if(!A||!B)return;LD=A;MD=B;var m=both(A,B);cb({docs:Object.keys(m).map(function(i){return {id:i,data:function(){return m[i]}}})})}
+      onSnapshot(q("loads"),function(s){A={};s.docs.forEach(function(d){A[d.id]=dec("loads",d.data())});out()},err);
+      onSnapshot(q("marks"),function(s){B={};s.docs.forEach(function(d){B[d.id]=decMarks(d.data())});out()},err);
+    }}},
+    doc:function(p){var r=ref(p),c=colOf(p),id=p.slice(c.length+1);return {
+      set:function(d){return c==="loads"?putLoad(id,d,true):setDoc(r,enc(c,d))},
+      patch:function(d){if(c==="loads")return putLoad(id,d,false);d=prune(d);return Object.keys(d).length?setDoc(r,enc(c,d),{merge:true}):Promise.resolve()},
+      delete:function(){if(c!=="loads")return deleteDoc(r);var b=writeBatch(fs);gone(b,id);return b.commit()},
+      get:function(){return getDoc(r).then(function(s){return s.exists()?dec(c,s.data()):null})},
+      onSnapshot:function(cb,err){return onSnapshot(r,function(s){cb({exists:s.exists(),data:function(){return dec(c,s.data())}})},err)}}},
+    /* 読んでから書く(締め・棚卸し)。2人が同時に押しても、二重に足されない */
+    tx:function(paths,fn){return runTransaction(fs,async function(t){
+      var ss=await Promise.all(paths.map(function(p){return t.get(ref(p))})),g={};ss.forEach(function(s,i){g[paths[i]]=s.exists()?dec(colOf(paths[i]),s.data()):undefined});
+      var w=fn(g);if(!w)return false;
+      w.forEach(function(x){var c=colOf(x[0]);if(x[1]===null){t.delete(ref(x[0]));if(c==="loads")t.delete(ref("marks/"+x[0].slice(6)))}else t.set(ref(x[0]),enc(c,prune(x[1])),{merge:true})});return true})},
+    /* 日付 d より前の、まだ締めていない搬入 {搬入:中身}。締める前に、サーバーの最新を読む */
+    before:function(d){return Promise.all([maps(query(collection(fs,PFX+"loads"),where(documentId(),"<",d)),function(x){return dec("loads",x)}),maps(query(collection(fs,PFX+"marks"),where(documentId(),"<",d)),decMarks)]).then(function(r){return both(r[0],r[1])})},
+    /* IDを指定して読む(文書の数だけ。入れ物の大きさに関係しない) */
+    many:function(ps){return Promise.all(ps.map(function(p){return getDoc(ref(p)).then(function(s){return s.exists()?dec(colOf(p),s.data()):null})}))},
+    /* 管理者が設定で「NRボックスの階とEVの設定を写す」を押したとき */
+    nrConfig:function(){return getDoc(doc(fs,"config","main")).then(function(s){return s.exists()?s.data():null})}
+  };
+}
+</script>
+</body></html>

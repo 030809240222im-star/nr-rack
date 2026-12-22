@@ -1,4 +1,5 @@
 """firestore.rules を作る。NRボックス版とスクラップ版(scrap_ で始まるコレクション)は同じ中身なので、1つのひな形から両方を書き出す。
+夜間揚重 振り分け(yoju_ で始まるコレクション)のルールは、下の YOJU にそのまま書く。
     python3 tools/make-rules.py
 管理者のメールアドレスは ADMINS と index.html の NR_CONFIG.adminEmails の両方に書きます。
 """
@@ -222,6 +223,136 @@ BLOCK = """
     }}
 """
 
+# 夜間揚重 振り分け(yoju/)のルール。NRボックスと同じ Firebase(nr-rack)に置くので、firestore.rules だけに入れる(scraps-9ccca には要らない)
+YOJU = """
+    // ===== 夜間揚重 振り分け(yoju_ で始まるコレクション) =====
+    // 登録(yoju_people)がある人だけが使える。役割は 搬入業者(vendor)と揚重業者(crew)。管理者は yoju_blocked で利用を止められる
+    function yjPerson() {
+      return get(/databases/$(database)/documents/yoju_people/$(request.auth.uid)).data;
+    }
+    function yjOk() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/yoju_people/$(request.auth.uid))
+        && !exists(/databases/$(database)/documents/yoju_blocked/$(request.auth.uid));
+    }
+    function yjCrew() { return yjOk() && yjPerson().role == 'crew'; }
+    function yjVendor(vid) { return yjOk() && yjPerson().role == 'vendor' && yjPerson().vid == vid; }
+    function yjText(v, n) { return v is string && v.size() <= n; }
+    // まだ締めていない夜か。文書のIDは 日付_記号。2日後の朝に締める(1日の始まりの設定が最大12時なので、日本時間の2日後の正午 = 51時間後まで)
+    function yjOpen(id) {
+      let p = id.split('_')[0].split('-');
+      return request.time < timestamp.date(int(p[0]), int(p[1]), int(p[2])) + duration.value(51, 'h');
+    }
+
+    // 管理者かどうかをアプリが確かめる場所(中身は使わない)
+    match /yoju_admin/{id} {
+      allow read: if isAdmin();
+    }
+    // 設定(階・エレベーター・場所・単位)と、夜ごとの案内: 登録した人が読む。書けるのは管理者だけ
+    match /yoju_config/{id} {
+      allow read: if isAdmin() || yjOk();
+      allow write: if isAdmin();
+    }
+    match /yoju_nights/{id} {
+      allow read: if isAdmin() || yjOk();
+      allow write: if isAdmin();
+    }
+    // 登録した人: 本人は自分の分を1回だけ作れる(利用を止められた人は作れない)。変更・削除は管理者だけ
+    // 会社ID(vid)は、新しい会社なら本人のID、参加コードで入るならそのコードの会社ID。揚重業者は空
+    match /yoju_people/{id} {
+      allow read: if isAdmin() || isSelf(id);
+      allow update, delete: if isAdmin();
+      allow create: if isAdmin() || (isSelf(id)
+        && !exists(/databases/$(database)/documents/yoju_blocked/$(id))
+        && request.resource.data.keys().hasOnly(['role', 'vid', 'company', 'name', 'email', 'at', 'code'])
+        && yjText(request.resource.data.company, 100)
+        && yjText(request.resource.data.name, 100)
+        && yjText(request.resource.data.email, 200)
+        && ((request.resource.data.role == 'crew' && request.resource.data.vid == '')
+          || (request.resource.data.role == 'vendor'
+            && (request.resource.data.vid == id
+              || (request.resource.data.code is string
+                && get(/databases/$(database)/documents/yoju_codes/$(request.resource.data.code)).data.vid == request.resource.data.vid)))));
+    }
+    // 利用停止: 管理者だけが付け外しできる
+    match /yoju_blocked/{id} {
+      allow read: if isAdmin() || isSelf(id);
+      allow write: if isAdmin();
+    }
+    // 参加コード: コードを知っている人だけが1件ずつ読める(一覧は管理者だけ)
+    match /yoju_codes/{code} {
+      allow get: if signedIn();
+      allow list: if isAdmin();
+      allow create: if isAdmin() || (yjVendor(request.resource.data.vid)
+        && request.resource.data.keys().hasOnly(['vid', 'company', 'at']));
+      allow update, delete: if isAdmin();
+    }
+    // 搬入業者の会社: 揚重業者は電話番号を見るために読む。会社の人が変えられるのは、電話番号(tel)と最後の棚卸しの日(tana)だけ
+    match /yoju_vendors/{id} {
+      allow read: if isAdmin() || yjCrew() || yjVendor(id);
+      allow delete: if isAdmin();
+      allow create: if isAdmin() || (yjVendor(id) && isSelf(id)
+        && request.resource.data.keys().hasOnly(['name', 'tel', 'code', 'at'])
+        && yjText(request.resource.data.name, 100) && yjText(request.resource.data.tel, 30));
+      allow update: if isAdmin() || (yjVendor(id)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['tel', 'tana'])
+        && yjText(request.resource.data.tel, 30) && yjText(request.resource.data.get('tana', ''), 10));
+    }
+    // 搬入(トラック1台分)の内容: 搬入業者は自分の会社の分だけを読み書きする。揚重業者は読むだけ。締めた夜は変えられない
+    // 揚重業者の記録は、別の文書(yoju_marks)に書く
+    function yjLoad(d) {
+      return d.items is map && d.items.size() <= 100 && d.parts is map && d.parts.size() <= 1000;
+    }
+    function yjTouched(id) {
+      let m = get(/databases/$(database)/documents/yoju_marks/$(id)).data;
+      return m.get('st', {}).size() > 0 || m.get('rc', {}).size() > 0;
+    }
+    match /yoju_loads/{id} {
+      allow read: if isAdmin() || yjCrew() || yjVendor(resource.data.vid);
+      allow create: if isAdmin() || (yjVendor(request.resource.data.vid) && yjOpen(id)
+        && request.resource.data.keys().hasOnly(['d', 'vid', 'vn', 'made', 'at', 'car', 'items', 'parts'])
+        && request.resource.data.d == id.split('_')[0]
+        && yjLoad(request.resource.data));
+      allow update: if isAdmin() || (yjVendor(resource.data.vid) && yjOpen(id)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['vn', 'at', 'car', 'items', 'parts', 'log', 'ack'])
+        && yjLoad(request.resource.data));
+      // 揚重業者が作業を始めた搬入は、搬入業者は消せない
+      allow delete: if isAdmin() || (yjVendor(resource.data.vid) && yjOpen(id)
+        && (!exists(/databases/$(database)/documents/yoju_marks/$(id)) || !yjTouched(id)));
+    }
+    // 揚重業者の記録(置いた st・荷受け rc・変更の確認 cack・だれ w): 揚重業者が書く。搬入業者は自分の会社の分を読むだけ
+    match /yoju_marks/{id} {
+      allow read: if isAdmin() || yjCrew() || yjVendor(resource.data.vid);
+      allow create: if isAdmin() || (yjCrew() && yjOpen(id)
+        && request.resource.data.keys().hasOnly(['d', 'vid', 'st', 'rc', 'cack', 'w'])
+        && request.resource.data.vid == get(/databases/$(database)/documents/yoju_loads/$(id)).data.vid);
+      allow update: if isAdmin() || (yjCrew() && yjOpen(id)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['st', 'rc', 'cack', 'w']));
+      allow delete: if isAdmin() || (yjVendor(resource.data.vid) && yjOpen(id)
+        && resource.data.get('st', {}).size() == 0 && resource.data.get('rc', {}).size() == 0);
+    }
+    // 締めた夜の細かい記録(会社ごと): 1件ずつ読む。書くのは管理者だけ
+    match /yoju_old/{id} {
+      allow get: if isAdmin() || yjCrew() || yjVendor(resource.data.vid);
+      allow list: if isAdmin();
+      allow write: if isAdmin();
+    }
+    // 夜ごとの揚重の回数(月ごとの文書)と、最後に締めた夜: 揚重業者はカレンダーに出すために読む。書くのは管理者だけ
+    match /yoju_rolls/{id} {
+      allow read: if isAdmin() || yjCrew();
+      allow write: if isAdmin();
+    }
+    // 置いてある材料と棚卸しの記録・お知らせ: 管理者と、その会社の人。会社の人が書けるのは、棚卸しと「見ました」(nw)だけ
+    match /yoju_stock/{id} {
+      allow read: if isAdmin() || yjVendor(id);
+      allow delete: if isAdmin();
+      allow create: if isAdmin() || (yjVendor(id)
+        && request.resource.data.keys().hasOnly(['f', 'logs', 'last', 'df']));
+      allow update: if isAdmin() || (yjVendor(id)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['f', 'logs', 'last', 'df', 'nw']));
+    }
+"""
+
 HEAD = """rules_version = '2';
 // NRボックス ラック調整 と スクラップ搬出 調整 のセキュリティルール
 // このファイルは tools/make-rules.py で作っています。直すときはスクリプトを直して作り直してください。
@@ -241,6 +372,7 @@ service cloud.firestore {{
 out = HEAD.format(admins=", ".join("'%s'" % a for a in ADMINS))
 out += BLOCK.format(title="NRボックス", S="", P="")
 out += BLOCK.format(title="スクラップ搬出(scrap_ で始まるコレクション)", S="Scrap", P="scrap_")
+out += YOJU
 out += "  }\n}\n"
 root = pathlib.Path(__file__).resolve().parent.parent
 (root / "firestore.rules").write_text(out, encoding="utf-8")
