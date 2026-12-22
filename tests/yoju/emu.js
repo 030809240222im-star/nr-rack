@@ -14,8 +14,8 @@ function change(f, h) {
   rep("import {initializeApp,onLog} from", "import {initializeApp,onLog,connectAuthEmulator,connectFirestoreEmulator} from");
   if (f === "index.html") rep("var fb=initializeApp(CFG.firebase),auth=getAuth(fb),fs=openStore(fb);", "var fb=initializeApp(CFG.firebase),auth=getAuth(fb),fs=openStore(fb);" + AE.replace("AU", "auth") + FE);
   else {
-    rep('auth=getAuth(fb),fs=openStore(fb),booted=false,nrUser=null;', 'auth=getAuth(fb),fs=openStore(fb),booted=false,nrUser=null;' + AE.replace("AU", "auth") + FE + "window.__fs=fs;");
-    rep("var a=getAuth(initializeApp(CFG.firebase));", "var a=getAuth(initializeApp(CFG.firebase));" + AE.replace("AU", "a"));
+    rep('auth=getAuth(fb),fs=openStore(fb),booted=false,halted=false,nrUser=null;', 'auth=getAuth(fb),fs=openStore(fb),booted=false,halted=false,nrUser=null;' + AE.replace("AU", "auth") + FE + "window.__fs=fs;");
+    const NRA = "var a=initializeAuth(initializeApp(CFG.firebase),{persistence:[indexedDBLocalPersistence,browserLocalPersistence]});"; rep(NRA, NRA + AE.replace("AU", "a"));
   }
   return h;
 }

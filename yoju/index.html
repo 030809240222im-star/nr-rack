@@ -747,7 +747,7 @@ function rollView(d){
 function vPick(vid){var ids=vendorIds();return ENV.admin&&ui.as==="admin"&&ids.length>1?'<label class="pickv"><span>業者</span><select id="vsel" data-f="vid">'+ids.map(function(id){return '<option value="'+esc(id)+'"'+(id===vid?' selected':'')+'>'+esc(vname(id))+'</option>'}).join("")+'</select></label>':''}
 function vView(){
   var vid=vidNow(),k=tabNow();if(ENV.admin)needStock();
-  if(!vid)return '<section class="panel"><p class="empty">搬入業者がまだいません。管理者の画面の「登録」で足してください。</p></section>';
+  if(!vid)return '<section class="panel"><p class="empty">搬入業者がまだいません。搬入業者が登録すると、ここに出ます。管理者が足すときは、「詳しく表示へ」を押して「登録」で足します。</p></section>';
   return k==="vin"?vInput(vid):k==="news"?vNews(vid):k==="cal"?'<div class="main" id="mn"><div class="col">'+notices()+calGrid()+'</div><div class="col">'+vNight(vid)+'</div></div>'+vStock(vid)+vNews(vid)+vMe(vid):vPlan(vid);
 }
 function vMe(vid){return ENV.mode==="db"&&!ENV.admin?vProfile(vid):''}
@@ -1044,6 +1044,9 @@ var MEMO={};/* 描き直すたびに空にする */
 function tasks(){return MEMO.tasks||(MEMO.tasks=tasks0())}
 function tasks0(){
   var t=today(),o=[],lf={},un=[],ne=[],old=[];
+  /* 使い始めるときにすること(本番だけ) */
+  if(ENV.mode==="db"&&LOADED.config&&!Object.keys(D.config).length)o.push({t:"階とエレベーターの設定がまだです",s:"「NRボックスのアプリの階とEVの設定を写す」を押すと、同じ設定になります",k:"set",w:1});
+  if(ENV.mode==="db"&&LOADED.vendors&&!vendorIds().length)o.push({t:"搬入業者がまだ登録していません",s:"「設定」の下のほうにあるQRコードを、搬入業者と揚重業者に渡してください",k:"set"});
   Object.keys(D.loads).forEach(function(id){var l=D.loads[id];if(!l.items||l.d<yjAdd(t,-1))return;
     if(l.d>=t){var x=yjLefts(l);if(x.length)(lf[l.d]=lf[l.d]||[]).push(l.vn+" "+x[0].name+(x.length>1?"ほか"+(x.length-1)+"種類":""));if(yjParts(l).some(function(p){return !yjEvs(p.f,CFG).length}))ne.push(l)}
     yjIssues(l).forEach(function(x){if(!x.seen)un.push({l:l,x:x})})});
@@ -1603,7 +1606,7 @@ function subscribe(){
     render()}
   if(ENV.admin){coll("people");coll("blocked");done("admin")}else{single("people",ENV.uid);single("blocked",ENV.uid)}
 }
-window.yjBoot=boot;window.yjHalt=function(){ENV.halt=true;TOUCH=0;render()};window.yjQuota=function(m){if(/resource[-_ ]exhausted|quota (limit )?exceeded/i.test(String(m||""))&&!NET.quota){NET.quota=true;render()}};
+window.yjBoot=boot;window.yjHalt=function(){ENV.mode="db";ENV.halt=true;TOUCH=0;render()};/* 同じ端末の別の画面で開かれたとき */window.yjQuota=function(m){if(/resource[-_ ]exhausted|quota (limit )?exceeded/i.test(String(m||""))&&!NET.quota){NET.quota=true;render()}};
 window.yjState=function(){var o={v:3};HOT.forEach(function(k){o[k]=ui[k]});return {ui:o}};
 })();
 </script>
@@ -1627,7 +1630,7 @@ window.YJ_CONFIG={
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <script type="module">
 import {initializeApp,onLog} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import {getAuth,onAuthStateChanged,updateCurrentUser,GoogleAuthProvider,signInWithPopup,signInWithEmailAndPassword,createUserWithEmailAndPassword,sendPasswordResetEmail,sendEmailVerification,signOut} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {getAuth,initializeAuth,indexedDBLocalPersistence,browserLocalPersistence,onAuthStateChanged,updateCurrentUser,GoogleAuthProvider,signInWithPopup,signInWithEmailAndPassword,createUserWithEmailAndPassword,sendPasswordResetEmail,sendEmailVerification,signOut} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {initializeFirestore,terminate,collection,doc,onSnapshot,setDoc,deleteDoc,getDoc,getDocFromServer,getDocsFromServer,runTransaction,writeBatch,deleteField,query,where,documentId,persistentLocalCache,persistentSingleTabManager} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 var CFG=window.YJ_CONFIG,PFX=CFG.prefix,app=document.getElementById("app");
@@ -1639,20 +1642,20 @@ if(/\bLine\//i.test(UA)&&!/[?&]openExternalBrowser=1/.test(location.search))loca
 try{onLog(function(e){window.yjQuota(String((e&&e.message)||"")+" "+String(((e&&e.args)||[]).join(" ")))},{level:"error"})}catch(e){}
 /* NRボックスと同じサイトに置くので、Firebase の部品に別の名前(yoju)を付ける。同じ名前だと、端末に残すデータの入れ物が1つになり、
    同じブラウザで両方を開いたときに、NRボックスの保存が届かなくなることがある。ログインも別々になる(下の nrLogin で、NRボックスの人のまま入れる) */
-var fb=initializeApp(CFG.firebase,"yoju"),auth=getAuth(fb),fs=openStore(fb),booted=false,nrUser=null;
+var fb=initializeApp(CFG.firebase,"yoju"),auth=getAuth(fb),fs=openStore(fb),booted=false,halted=false,nrUser=null;
 
 /* 同じ端末で2つ開くと、端末に残すデータがぶつかって保存が届かないことがある。あとから開いた画面だけを動かし、前の画面は止める。
    送っていない入力は端末に残っていて、あとの画面が送る */
 var ME=Math.random().toString(36).slice(2),CH=null;
-try{CH=new BroadcastChannel("yoju-open");CH.onmessage=function(e){if(!booted||e.data===ME)return;CH.close();terminate(fs).catch(function(){});window.yjHalt()}}catch(e){}
+try{CH=new BroadcastChannel("yoju-open");CH.onmessage=function(e){if(!booted||e.data===ME)return;halted=true;CH.close();terminate(fs).catch(function(){});window.yjHalt()}}catch(e){}
 /* 裏にある画面は、表に出てから始める(ログインしただけで、裏の古い画面が動き出さないように) */
 function shown(){return new Promise(function(r){if(!document.hidden)return r();document.addEventListener("visibilitychange",function f(){if(document.hidden)return;document.removeEventListener("visibilitychange",f);r()})})}
 
 onAuthStateChanged(auth,async function(u){
   if(!u){if(booted){location.reload();return}nrUser=await nrLogin();if(!auth.currentUser)showLogin();return}
   if(booted)return;booted=true;app.innerHTML='<p class="empty">読み込み中…</p>';
-  await shown();if(CH)CH.postMessage(ME);
-  var admin=await adminCheck(u);
+  await shown();if(CH&&!halted)CH.postMessage(ME);
+  var admin=await adminCheck(u);if(halted)return;
   window.YJ_ACCOUNT={verified:!!u.emailVerified,verify:function(){return sendEmailVerification(auth.currentUser)},logout:function(){signOut(auth)}};
   window.YJ_RUNTIME={db:makeDb(),uid:u.uid,email:u.email||"",name:u.displayName||"",admin:admin};
   window.yjBoot();
@@ -1670,9 +1673,10 @@ async function adminCheck(u){
   return false;
 }
 function keep(k,v){try{localStorage.setItem(k,v)}catch(e){}}
-/* このブラウザで NRボックスにログインしている人。いない・確かめられないときは null(ふつうのログイン画面になる) */
+/* このブラウザで NRボックスにログインしている人。いない・確かめられないときは null(ふつうのログイン画面になる)。
+   見るだけなので、Googleのログイン画面の部品は読み込まない */
 function nrLogin(){
-  return Promise.race([(async function(){var a=getAuth(initializeApp(CFG.firebase));await a.authStateReady();return a.currentUser})(),new Promise(function(r){setTimeout(function(){r(null)},4000)})]).catch(function(){return null});
+  return Promise.race([(async function(){var a=initializeAuth(initializeApp(CFG.firebase),{persistence:[indexedDBLocalPersistence,browserLocalPersistence]});await a.authStateReady();return a.currentUser})(),new Promise(function(r){setTimeout(function(){r(null)},4000)})]).catch(function(){return null});
 }
 
 /* ログイン画面 */

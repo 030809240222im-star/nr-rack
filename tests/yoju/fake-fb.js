@@ -6,6 +6,7 @@ function setU(u){if(u)sessionStorage.__U=JSON.stringify(u);else delete sessionSt
 const err=c=>{const e=new Error(c);e.code=c;return e};
 export function initializeApp(c,n){return {c,n:n||""}} export function onLog(){}
 export function getAuth(a){return a.n?{get currentUser(){return wrap(S())},authStateReady:async()=>{}}:{currentUser:window.__NRU||null,authStateReady:async()=>{}}}
+export const initializeAuth=getAuth,indexedDBLocalPersistence={},browserLocalPersistence={};
 export function onAuthStateChanged(a,cb){acb.push(cb);setTimeout(()=>cb(wrap(S())),0)}
 export async function updateCurrentUser(a,u){setU({uid:u.uid,email:u.email,emailVerified:u.emailVerified,displayName:u.displayName||""})}
 export class GoogleAuthProvider{setCustomParameters(){}}
