@@ -1,0 +1,59 @@
+# 夜間揚重の試験。本番の Firebase は使わず、この中のエミュレーターで、アクセスのルール(firestore.rules)と、画面からの保存を確かめる。
+# ルール・夜間揚重のページ・試験を変えるプルリクエストで自動で動く。手で動かすときは Actions →「yoju-test」→「Run workflow」
+name: yoju-test
+on:
+  pull_request:
+    paths: ["yoju/**", "firestore.rules", "tools/make-rules.py", "tests/yoju/**", "tests/rules/**", "tests/e2e/**", "tests/cases/yoju-*", ".github/workflows/yoju-test.yml"]
+  workflow_dispatch: {}
+permissions:
+  contents: read
+jobs:
+  rules:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: ルールがスクリプトのとおりに作られているか
+        run: python3 tools/make-rules.py && git diff --exit-code -- firestore.rules firestore-scrap.rules
+      - run: npm install --no-audit --no-fund firebase-tools@13 @firebase/rules-unit-testing@3 firebase@10.12.2
+        working-directory: tests/rules
+      - name: NRボックス・スクラップ・夜間揚重のルールの試験
+        run: |
+          cp ../../firestore.rules .
+          npx firebase emulators:exec --only firestore --project demo-nr "node vedit.mjs && node roles.mjs && node yoju.mjs"
+        working-directory: tests/rules
+  page:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm install --no-audit --no-fund firebase@10.12.2 esbuild firebase-tools@13 playwright
+        working-directory: tests/e2e
+      - run: npx playwright install --with-deps chromium
+        working-directory: tests/e2e
+      - name: 偽の Firebase での試験(夜間揚重)
+        run: node tests/run.js yoju
+        env:
+          NODE_PATH: ${{ github.workspace }}/tests/e2e/node_modules
+      - name: 本物の Firebase の部品とルールでの通し試験
+        run: |
+          cp ../../firestore.rules .
+          npx esbuild entry.js --bundle --format=esm --platform=browser --outfile=fb.js
+          npx firebase emulators:exec --only firestore,auth --project nr-rack "node yoju.js"
+        working-directory: tests/e2e
+        env:
+          NODE_PATH: ${{ github.workspace }}/tests/e2e/node_modules

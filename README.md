@@ -31,6 +31,14 @@ NRボックス版を直したら `python3 tools/make-demo.py` も実行して作
 `crew/index.html` と `scrap/crew/index.html` は `tools/make-crew.py` で作っています。
 `index.html` を直したら `python3 tools/make-scrap.py && python3 tools/make-crew.py && python3 tools/make-demo.py` を実行してください。
 
+## 夜間揚重 振り分け
+
+夜の荷揚げ用のアプリが `yoju/` にあります(URL の末尾に `/yoju/`)。搬入業者が搬入材の総数と行き先(階・場所・数)を入れ、揚重業者が階ごとに置いた記録を付けます。業者ごとの揚重の回数と、階ごとの在庫・棚卸しも管理します。
+使い方は `manuals/yoju.md` にあります。
+
+`yoju/index.html` は1つのファイルで、`index.html` からは作っていません(直接直します)。
+NRボックスと同じ Firebase を使い、データは `yoju_` で始まるコレクションに分けて保存されます。
+
 ## セキュリティルール
 
 `firestore.rules` は `tools/make-rules.py` で作っています。管理者のメールアドレスもこのスクリプトに書きます。
